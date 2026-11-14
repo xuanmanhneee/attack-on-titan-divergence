@@ -16,6 +16,7 @@ public class TitanModelDef
     public float yawOffset = 0f;       // xoay model cho đúng hướng mặt (độ)
     public float napeHeight = 0.85f;   // độ cao gáy so với chiều cao titan (0..1)
     public float napeBack = 0.55f;     // gáy lùi ra sau lưng bao nhiêu (đơn vị, titan cao 10)
+    public float fixedHeight = 0f;     // > 0: chiều cao thật của model (mét) khi đo bằng bake mesh bị sai (rig scale 100 / xoay -90)
     public float healthMultiplier = 1f;
     public float heightMultiplier = 1f;
     public int spawnWeight = 1;
@@ -35,6 +36,11 @@ public static class TitanModels
             heightMultiplier = 1f,
             spawnWeight = 1,
         },
+        // Titan vô tri dựng từ model zombie Quaternius (CC0), phóng to lên cỡ titan.
+        new TitanModelDef { name = "ZombieBasicTitan",   modelPath = "Titans/Zombies/Zombie_Basic",    fixedHeight = 1.76f, napeHeight = 0.78f, napeBack = 0.65f, healthMultiplier = 1f,    heightMultiplier = 1f,    spawnWeight = 4 },
+        new TitanModelDef { name = "ZombieChubbyTitan",  modelPath = "Titans/Zombies/Zombie_Chubby",   fixedHeight = 1.7f,  napeHeight = 0.74f, napeBack = 0.8f,  healthMultiplier = 1.35f, heightMultiplier = 0.9f,  spawnWeight = 2 },
+        new TitanModelDef { name = "ZombieArmTitan",     modelPath = "Titans/Zombies/Zombie_Arm",      fixedHeight = 1.8f,  napeHeight = 0.8f, napeBack = 0.65f, healthMultiplier = 1.1f,  heightMultiplier = 1.05f, spawnWeight = 2 },
+        new TitanModelDef { name = "ZombieRibcageTitan", modelPath = "Titans/Zombies/Zombie_Ribcage",  fixedHeight = 1.8f,  napeHeight = 0.83f, napeBack = 0.55f, healthMultiplier = 0.9f,  heightMultiplier = 1.1f,  spawnWeight = 1 },
     };
 
     static readonly Dictionary<string, bool> available = new Dictionary<string, bool>();

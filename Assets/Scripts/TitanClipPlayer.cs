@@ -23,7 +23,7 @@ public class TitanClipPlayer : MonoBehaviour
     {
         new[] { "idle", "stand", "wait", "breath" },
         new[] { "walk", "run", "move" },
-        new[] { "attack", "punch", "smash", "slam", "swipe", "slash" },
+        new[] { "punch", "smash", "slam", "swipe", "slash", "attack" },
     };
 
     // Quy ước: bỏ file animation (FBX Mixamo) vào Assets/Resources/Titans/Animations/ và đặt tên
@@ -37,11 +37,10 @@ public class TitanClipPlayer : MonoBehaviour
 
     static AnimationClip Find(List<AnimationClip> pool, string[] keywords)
     {
-        foreach (var c in pool)
-        {
-            string n = c.name.ToLowerInvariant();
-            foreach (var kw in keywords) if (n.Contains(kw)) return c;
-        }
+        // Ưu tiên theo thứ tự từ khóa (ví dụ "walk" trước "run")
+        foreach (var kw in keywords)
+            foreach (var c in pool)
+                if (c.name.ToLowerInvariant().Contains(kw)) return c;
         return null;
     }
 

@@ -11,6 +11,7 @@ public class TitanImportSettings : AssetPostprocessor
     void OnPreprocessModel()
     {
         if (!assetPath.StartsWith("Assets/Resources/Titans/")) return;
+        if (assetPath.StartsWith("Assets/Resources/Titans/Zombies/")) return; // rig Quaternius giữ Generic, dùng clip có sẵn trong FBX
 
         var importer = (ModelImporter)assetImporter;
         if (importer.animationType != ModelImporterAnimationType.Human)

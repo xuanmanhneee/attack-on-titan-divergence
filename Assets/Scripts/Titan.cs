@@ -309,6 +309,12 @@ public class Titan : MonoBehaviour
     // Kết quả đo được lưu lại theo model để các titan sinh sau không phải bake lại
     Bounds MeasureModel(Renderer[] renderers)
     {
+        // Model có rig scale 100 / xoay -90 (Blender): bake mesh ở dáng bind pose bị nằm ngang nên đo sai,
+        // dùng chiều cao khai báo trong TitanModelDef.
+        if (def.fixedHeight > 0f)
+            return new Bounds(transform.position + Vector3.up * def.fixedHeight * 0.5f,
+                              new Vector3(def.fixedHeight * 0.4f, def.fixedHeight, def.fixedHeight * 0.4f));
+
         string key = def.modelPath + "|" + def.yawOffset;
         if (boundsCache.TryGetValue(key, out Bounds rel))
             return new Bounds(rel.center + transform.position, rel.size);
@@ -344,6 +350,9 @@ public class Titan : MonoBehaviour
         model.transform.localScale = Vector3.one;
 
         foreach (var c in model.GetComponentsInChildren<Collider>()) Destroy(c);
+        // Bounds nội bộ của SkinnedMeshRenderer nhỏ xíu với rig scale 100 -> tránh bị cull khi đang ở trong màn hình
+        if (def.fixedHeight > 0f)
+            foreach (var smr in model.GetComponentsInChildren<SkinnedMeshRenderer>()) smr.updateWhenOffscreen = true;
 
         var renderers = model.GetComponentsInChildren<Renderer>();
         if (renderers.Length == 0 || CalcBounds(renderers).size.y < 0.0001f)
