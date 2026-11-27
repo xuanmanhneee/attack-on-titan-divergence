@@ -19,6 +19,9 @@ public static class GameSettings
     public static bool AutoReel = false;    // tự thu dây nhẹ khi nhìn về phía móc
     public static bool AutoRelease = false; // tự nhả dây khi vượt điểm neo
     public static bool AnchorLift = false;  // nâng điểm neo lên mái nhà
+    public static bool WatchPrologue = true;      // cutscene vào game: có / không
+    public static int TitanCutscene = 2;          // cutscene hoá titan: 0 = luôn xem, 1 = không xem, 2 = chỉ lần biến hình đầu mỗi trận
+    public static readonly string[] TitanCutsceneOptions = { "Luôn xem", "Không xem", "Chỉ lần đầu mỗi trận" };
 
     // ---------- Âm thanh ----------
     // Dùng chung với menu codex (GameVolumeSettings) để một thanh âm lượng duy nhất cho cả game
@@ -31,6 +34,7 @@ public static class GameSettings
     public static bool Fullscreen = true;
     public static int ResW, ResH;           // 0 = giữ nguyên độ phân giải hiện tại
     public static bool VSync = true;
+    public static bool ScreenShake = true;  // rung màn hình khi là titan (chạy, tiếp đất)
     public static int FpsLimit = 0;         // 0 = không giới hạn
     public static readonly int[] FpsOptions = { 0, 30, 60, 90, 120, 144, 240 };
 
@@ -38,11 +42,11 @@ public static class GameSettings
     // Code game luôn hỏi theo phím MẶC ĐỊNH (DefaultKeys); GameInput đổi sang phím người chơi đã gán.
     public static readonly string[] ActionLabels =
     {
-        "Bắn móc trái", "Bắn móc phải", "Thu dây mạnh", "Gas / lướt", "Chém", "Thay kiếm", "Làm chậm thời gian"
+        "Bắn móc trái", "Bắn móc phải", "Thu dây mạnh", "Gas / lướt", "Chém", "Làm chậm thời gian"
     };
     public static readonly KeyCode[] DefaultKeys =
     {
-        KeyCode.Q, KeyCode.E, KeyCode.Space, KeyCode.LeftShift, KeyCode.F, KeyCode.R, KeyCode.T
+        KeyCode.Q, KeyCode.E, KeyCode.Space, KeyCode.LeftShift, KeyCode.F, KeyCode.T
     };
     static readonly KeyCode[] keys = (KeyCode[])DefaultKeys.Clone();
 
@@ -89,6 +93,8 @@ public static class GameSettings
         AutoReel = PlayerPrefs.GetInt(P + "autoReel", AutoReel ? 1 : 0) == 1;
         AutoRelease = PlayerPrefs.GetInt(P + "autoRelease", AutoRelease ? 1 : 0) == 1;
         AnchorLift = PlayerPrefs.GetInt(P + "anchorLift", AnchorLift ? 1 : 0) == 1;
+        WatchPrologue = PlayerPrefs.GetInt(P + "watchPrologue", WatchPrologue ? 1 : 0) == 1;
+        TitanCutscene = Mathf.Clamp(PlayerPrefs.GetInt(P + "titanCutscene", TitanCutscene), 0, 2);
 
         // Bản cũ lưu mặc định BẬT cho 4 trợ giúp ODM; ODM của codex chạy thủ công nên đưa về TẮT một lần.
         if (PlayerPrefs.GetInt(P + "ver", 1) < 2)
@@ -103,9 +109,10 @@ public static class GameSettings
         ResH = PlayerPrefs.GetInt(P + "resH", 0);
         VSync = PlayerPrefs.GetInt(P + "vsync", VSync ? 1 : 0) == 1;
         FpsLimit = PlayerPrefs.GetInt(P + "fps", 0);
+        ScreenShake = PlayerPrefs.GetInt(P + "screenShake", ScreenShake ? 1 : 0) == 1;
 
         for (int i = 0; i < keys.Length; i++)
-            keys[i] = (KeyCode)PlayerPrefs.GetInt(P + "key" + i, (int)DefaultKeys[i]);
+            keys[i] = (KeyCode)PlayerPrefs.GetInt(P + "k2_" + i, (int)DefaultKeys[i]);
     }
 
     public static void Save()
@@ -118,6 +125,8 @@ public static class GameSettings
         PlayerPrefs.SetInt(P + "autoReel", AutoReel ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoRelease", AutoRelease ? 1 : 0);
         PlayerPrefs.SetInt(P + "anchorLift", AnchorLift ? 1 : 0);
+        PlayerPrefs.SetInt(P + "watchPrologue", WatchPrologue ? 1 : 0);
+        PlayerPrefs.SetInt(P + "titanCutscene", TitanCutscene);
 
         PlayerPrefs.SetInt(P + "quality", Quality);
         PlayerPrefs.SetInt(P + "fullscreen", Fullscreen ? 1 : 0);
@@ -125,8 +134,9 @@ public static class GameSettings
         PlayerPrefs.SetInt(P + "resH", ResH);
         PlayerPrefs.SetInt(P + "vsync", VSync ? 1 : 0);
         PlayerPrefs.SetInt(P + "fps", FpsLimit);
+        PlayerPrefs.SetInt(P + "screenShake", ScreenShake ? 1 : 0);
 
-        for (int i = 0; i < keys.Length; i++) PlayerPrefs.SetInt(P + "key" + i, (int)keys[i]);
+        for (int i = 0; i < keys.Length; i++) PlayerPrefs.SetInt(P + "k2_" + i, (int)keys[i]);
         PlayerPrefs.Save();
     }
 
@@ -191,6 +201,7 @@ public static class GameSettings
             case 0:
                 MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true;
                 SmartAim = false; AutoReel = false; AutoRelease = false; AnchorLift = false;
+                WatchPrologue = true; TitanCutscene = 2;
                 Commit();
                 break;
             case 1:
@@ -198,7 +209,7 @@ public static class GameSettings
                 Commit();
                 break;
             case 2:
-                Fullscreen = true; VSync = true; FpsLimit = 0; ResW = 0; ResH = 0;
+                Fullscreen = true; VSync = true; ScreenShake = true; FpsLimit = 0; ResW = 0; ResH = 0;
                 Commit(true);
                 break;
             case 3:

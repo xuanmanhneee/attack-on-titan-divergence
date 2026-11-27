@@ -19,3 +19,8 @@ WRAD Arms by wriks — CC0 1.0 — https://github.com/wwwriks/wrad-arms
 | Medieval Village Pack (nhà, đồ trang trí) by Quaternius | https://opengameart.org/content/lowpoly-medieval-village-pack | CC0 1.0 |
 | Zombie Apocalypse Kit (model titan vô tri) by Quaternius | https://quaternius.com/packs/zombieapocalypsekit.html | CC0 1.0 |
 | Castle Kit by Kenney (đã tải về Assets/Models/Environment/CastleKit, chưa đặt vào scene) | https://kenney.nl/assets/castle-kit | CC0 1.0 |
+
+## Giao diện (UI)
+
+- Font **Bangers** (Vernon Adams / The Bangers Project Authors) — SIL Open Font License 1.1 — `Assets/Resources/UI/MangaFont.ttf`, nguồn: github.com/google/fonts (ofl/bangers).
+- Âm thanh UI (hover, click, back, slam) lấy từ **Kenney – Interface Sounds** — CC0 — `Assets/Resources/UI/Audio/`, bản đóng gói WAV từ github.com/Calinou/kenney-interface-sounds.
