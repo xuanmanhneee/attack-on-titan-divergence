@@ -40,12 +40,14 @@ public class PlayerCombat : MonoBehaviour
 
     ODMController odm;
     PlayerStamina stamina;
+    SlashFeel feel;
     float cooldown;
 
     void Awake()
     {
         odm = GetComponent<ODMController>();
         stamina = GetComponent<PlayerStamina>();
+        feel = GetComponent<SlashFeel>();
     }
 
     void Update()
@@ -64,6 +66,7 @@ public class PlayerCombat : MonoBehaviour
         cooldown = slashCooldown;
         GameAudio.Play2D(Sfx.Slash, 0.8f, UnityEngine.Random.Range(0.95f, 1.1f));
         GetComponent<FirstPersonSwordViewmodel>()?.PlaySlash();
+        if (feel != null) feel.Swing();
 
         Transform cam = odm.cameraTransform;
 
@@ -77,7 +80,8 @@ public class PlayerCombat : MonoBehaviour
             {
                 t.KillByNape();
                 GameAudio.Play2D(Sfx.SlashHit, 1f);
-                GameVfx.Burst(t.Nape.position, new Color(1f, 1f, 1f, 0.85f), 18, 6f, 0.7f, 0.8f);
+                if (feel != null) feel.NapeHit(t.Nape.position);
+                else GameVfx.Burst(t.Nape.position, new Color(1f, 1f, 1f, 0.85f), 18, 6f, 0.7f, 0.8f);
                 Feedback?.Invoke("CHÉM GÁY! Hạ gục titan");
                 continue;
             }
@@ -92,6 +96,7 @@ public class PlayerCombat : MonoBehaviour
                 {
                     t.Damage(bodyDamage);
                     GameAudio.Play2D(Sfx.SlashHit, 0.5f, 0.85f);
+                    if (feel != null) feel.BodyHit(p);
                     break;
                 }
             }

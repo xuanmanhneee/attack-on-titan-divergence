@@ -171,6 +171,9 @@ public class ODMController : MonoBehaviour
     public float Yaw { get => yaw; set => yaw = value; }
     public float Pitch { get => pitch; set => pitch = value; }
 
+    // Cộng thêm vận tốc tức thời (ví dụ giữ đà sau khi chém trúng gáy)
+    public void AddImpulse(Vector3 deltaVelocity) { velocity += deltaVelocity; }
+
     public void ReleaseAllHooks()
     {
         if (hooks != null)
