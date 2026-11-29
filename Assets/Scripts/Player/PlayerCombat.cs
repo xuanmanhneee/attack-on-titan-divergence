@@ -41,6 +41,7 @@ public class PlayerCombat : MonoBehaviour
     ODMController odm;
     PlayerStamina stamina;
     SlashFeel feel;
+    NapeFinisher finisher;
     float cooldown;
 
     void Awake()
@@ -48,11 +49,12 @@ public class PlayerCombat : MonoBehaviour
         odm = GetComponent<ODMController>();
         stamina = GetComponent<PlayerStamina>();
         feel = GetComponent<SlashFeel>();
+        finisher = GetComponent<NapeFinisher>();
     }
 
     void Update()
     {
-        if (Time.timeScale == 0f) return;
+        if (Time.timeScale == 0f || NapeFinisher.Playing) return;
         float dt = Time.deltaTime;
         cooldown -= dt;
 
@@ -78,6 +80,13 @@ public class PlayerCombat : MonoBehaviour
             Vector3 toNape = t.Nape.position - cam.position;
             if (toNape.magnitude <= napeReach && Vector3.Angle(cam.forward, toNape) <= slashAngle)
             {
+                // Con titan cuối: giao cho cảnh kết liễu (nó sẽ tự hạ titan đúng nhịp chém)
+                if (finisher != null && finisher.TryPlay(t))
+                {
+                    GameAudio.Play2D(Sfx.SlashHit, 0.6f);
+                    Feedback?.Invoke("KẾT LIỄU!");
+                    break;
+                }
                 t.KillByNape();
                 GameAudio.Play2D(Sfx.SlashHit, 1f);
                 if (feel != null) feel.NapeHit(t.Nape.position);

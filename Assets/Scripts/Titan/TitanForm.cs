@@ -173,6 +173,7 @@ public class TitanForm : MonoBehaviour
     {
         // Lúc biến hình thế giới đứng im (timeScale = 0), chỉ đồng hồ thật chạy.
         if (state == State.Transforming) { UpdateFrozenTransform(); return; }
+        if (NapeFinisher.Playing) return; // đang diễn cảnh kết liễu: không cho biến hình
         if (cutsceneSyncPending) SyncCutsceneVideo();
 
         if (Time.timeScale <= 0.0001f) return;

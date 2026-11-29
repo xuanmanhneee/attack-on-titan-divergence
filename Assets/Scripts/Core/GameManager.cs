@@ -228,7 +228,7 @@ public class GameManager : MonoBehaviour
     {
         messageTimer -= Time.unscaledDeltaTime;
 
-        if (GameInput.GetKeyDownRaw(KeyCode.Escape))
+        if (!NapeFinisher.Playing && GameInput.GetKeyDownRaw(KeyCode.Escape)) // không tạm dừng giữa cảnh kết liễu
         {
             if (Current == State.Playing) SetPaused(true);
             else if (Current == State.Paused && !menu.InSettings && !menu.EscConsumedThisFrame) SetPaused(false);

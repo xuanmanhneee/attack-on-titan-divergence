@@ -43,7 +43,8 @@ public class TimeFocus : MonoBehaviour
 
         if (GameInput.GetKeyDown(KeyCode.T)) { enabledEffect = !enabledEffect; GameSettings.SlowMo = enabledEffect; }
 
-        if (SlashFeel.HitStopActive) return; // đang dừng hình lúc chém trúng: để SlashFeel giữ timeScale
+        // đang dừng hình lúc chém trúng hoặc đang diễn cảnh kết liễu: để bên đó giữ timeScale
+        if (SlashFeel.HitStopActive || NapeFinisher.Playing) return;
 
         airTime = odm.IsGrounded ? 0f : airTime + Time.unscaledDeltaTime;
 

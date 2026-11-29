@@ -173,6 +173,16 @@ public class ODMController : MonoBehaviour
 
     // Cộng thêm vận tốc tức thời (ví dụ giữ đà sau khi chém trúng gáy)
     public void AddImpulse(Vector3 deltaVelocity) { velocity += deltaVelocity; }
+    // Quay người và góc nhìn về một hướng (nằm ngang), ví dụ sau cảnh kết liễu
+    public void FaceDirection(Vector3 direction)
+    {
+        Vector3 flat = Vector3.ProjectOnPlane(direction, Vector3.up);
+        if (flat.sqrMagnitude < 0.001f) return;
+        yaw = Quaternion.LookRotation(flat.normalized, Vector3.up).eulerAngles.y;
+        pitch = 0f;
+        transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+        if (cameraTransform != null) cameraTransform.localRotation = Quaternion.identity;
+    }
 
     public void ReleaseAllHooks()
     {

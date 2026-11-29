@@ -100313,6 +100313,33 @@ MonoBehaviour:
   trailTime: 0.2
   trailWidth: 0.05
   trailColor: {r: 0.92, g: 0.96, b: 1, a: 0.9}
+--- !u!114 &1643340637
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 393121765}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3757fd8dfe7b7b54a990586130e502ca, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::NapeFinisher
+  alwaysPlay: 0
+  lockTime: 0.35
+  dashTime: 0.9
+  slashTime: 0.8
+  freezeTime: 0.2
+  aftermathTime: 1.1
+  slowScale: 0.05
+  freezeScale: 0.015
+  aftermathScale: 0.4
+  spins: 2.5
+  bodyLean: 75
+  exitSpeed: 22
+  exitLift: 8
+  skipKey: 32
+  bodyClearance: 0.55
 --- !u!1 &1645933580
 GameObject:
   m_ObjectHideFlags: 0
@@ -138614,6 +138641,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 988652501596974268, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1643340636}
+    - targetCorrespondingSourceObject: {fileID: 988652501596974268, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1643340637}
   m_SourcePrefab: {fileID: 100100000, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
 --- !u!1660057539 &9223372036854775807
 SceneRoots:

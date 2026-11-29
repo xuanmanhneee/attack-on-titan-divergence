@@ -14,6 +14,7 @@ public static class GameSettings
     public static bool InvertY = false;
     public static float Fov = 75f;
     public static bool SlowMo = true;       // làm chậm thời gian khi ở trên không
+    public static bool Finisher = true;     // cảnh kết liễu cinematic khi hạ titan cuối
     // Mặc định TẮT cả bốn: ODM của codex được chỉnh theo kiểu thủ công (móc đúng chỗ ngắm, tự nhả/thu dây do người chơi)
     public static bool SmartAim = false;    // ngắm hỗ trợ
     public static bool AutoReel = false;    // tự thu dây nhẹ khi nhìn về phía móc
@@ -89,6 +90,7 @@ public static class GameSettings
         InvertY = PlayerPrefs.GetInt(P + "invertY", InvertY ? 1 : 0) == 1;
         Fov = PlayerPrefs.GetFloat(P + "fov", Fov);
         SlowMo = PlayerPrefs.GetInt(P + "slowmo", SlowMo ? 1 : 0) == 1;
+        Finisher = PlayerPrefs.GetInt(P + "finisher", Finisher ? 1 : 0) == 1;
         SmartAim = PlayerPrefs.GetInt(P + "smartAim", SmartAim ? 1 : 0) == 1;
         AutoReel = PlayerPrefs.GetInt(P + "autoReel", AutoReel ? 1 : 0) == 1;
         AutoRelease = PlayerPrefs.GetInt(P + "autoRelease", AutoRelease ? 1 : 0) == 1;
@@ -121,6 +123,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(P + "invertY", InvertY ? 1 : 0);
         PlayerPrefs.SetFloat(P + "fov", Fov);
         PlayerPrefs.SetInt(P + "slowmo", SlowMo ? 1 : 0);
+        PlayerPrefs.SetInt(P + "finisher", Finisher ? 1 : 0);
         PlayerPrefs.SetInt(P + "smartAim", SmartAim ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoReel", AutoReel ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoRelease", AutoRelease ? 1 : 0);
@@ -199,7 +202,7 @@ public static class GameSettings
         switch (section)
         {
             case 0:
-                MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true;
+                MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true; Finisher = true;
                 SmartAim = false; AutoReel = false; AutoRelease = false; AnchorLift = false;
                 WatchPrologue = true; TitanCutscene = 2;
                 Commit();

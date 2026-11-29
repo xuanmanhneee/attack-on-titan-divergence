@@ -36,7 +36,7 @@ public class DevPanel : MonoBehaviour
 
     void Update()
     {
-        if (GameInput.GetKeyDownRaw(ToggleKey))
+        if (!NapeFinisher.Playing && GameInput.GetKeyDownRaw(ToggleKey))
         {
             if (open) Close();
             else if (Bind() && odm.devMode && (form == null || !form.IsTransforming)) Open();
