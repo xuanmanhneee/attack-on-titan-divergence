@@ -139322,6 +139322,50 @@ PrefabInstance:
       propertyPath: m_Name
       value: GameHud
       objectReference: {fileID: 0}
+    - target: {fileID: 4954380136875887015, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_Sprite
+      value: 
+      objectReference: {fileID: 21300000, guid: 25d5c06a6b36b67fabd99ef6256c1423, type: 3}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_SizeDelta.x
+      value: 99.935
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_SizeDelta.y
+      value: 98.183
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: -2.7
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.019508593
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.9998097
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 142.6
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_AnchoredPosition.y
+      value: 47.866
+      objectReference: {fileID: 0}
+    - target: {fileID: 6370823274599365560, guid: 777d65a516597eb48b057b4c4fbd0961, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 182.236
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -149778,7 +149822,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 7348825875733388449, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
       propertyPath: devMode
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 7348825875733388449, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
       propertyPath: backgroundMusicLoopEnd

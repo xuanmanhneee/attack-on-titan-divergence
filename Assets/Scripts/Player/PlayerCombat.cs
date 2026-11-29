@@ -87,7 +87,7 @@ public class PlayerCombat : MonoBehaviour
                     Feedback?.Invoke("KẾT LIỄU!");
                     break;
                 }
-                t.KillByNape();
+                t.KillByNape(transform.position);
                 GameAudio.Play2D(Sfx.SlashHit, 1f);
                 if (feel != null) feel.NapeHit(t.Nape.position);
                 else GameVfx.Burst(t.Nape.position, new Color(1f, 1f, 1f, 0.85f), 18, 6f, 0.7f, 0.8f);
@@ -103,7 +103,7 @@ public class PlayerCombat : MonoBehaviour
                 Vector3 to = p - cam.position;
                 if (to.magnitude <= bodyReach && Vector3.Angle(cam.forward, to) <= slashAngle)
                 {
-                    t.Damage(bodyDamage);
+                    t.Damage(bodyDamage, transform.position);
                     GameAudio.Play2D(Sfx.SlashHit, 0.5f, 0.85f);
                     if (feel != null) feel.BodyHit(p);
                     break;

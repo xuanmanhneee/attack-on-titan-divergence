@@ -57,6 +57,7 @@ public class GameManager : MonoBehaviour
     GameHud hud;
     int kills;
     float playTime;
+    public float PlayTime => playTime; // thời gian đang chơi (giây), không tính lúc tạm dừng
     string hint = "";
 
     // RuntimeInitializeOnLoadMethod chỉ chạy một lần khi mở game, nên phải nghe sceneLoaded

@@ -506,13 +506,17 @@ public class Titan : MonoBehaviour
     }
 
     // ================= SÁT THƯƠNG =================
-    public void Damage(float amount)
+    Vector3? attackerPos; // chỗ người chém đứng ở đòn gần nhất; null = không phải đòn chém
+
+    public void Damage(float amount, Vector3? from = null)
     {
+        attackerPos = from;
         if (health != null) health.TakeDamage(amount);
     }
 
-    public void KillByNape()
+    public void KillByNape(Vector3? from = null)
     {
+        attackerPos = from;
         if (health != null) health.TakeDamage(9999f);
     }
 
@@ -530,7 +534,10 @@ public class Titan : MonoBehaviour
     IEnumerator FallRoutine()
     {
         Quaternion start = transform.rotation;
-        Quaternion end = start * Quaternion.Euler(90f, 0f, 0f); // ngã úp về phía trước
+        // Ngã ra xa người chém. Không rõ ai đánh (hoặc người đứng ngay trên đầu) thì ngã úp về phía trước.
+        Vector3 fall = attackerPos.HasValue ? Vector3.ProjectOnPlane(transform.position - attackerPos.Value, Vector3.up) : Vector3.zero;
+        if (fall.sqrMagnitude < 0.04f) fall = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+        Quaternion end = Quaternion.AngleAxis(90f, Vector3.Cross(Vector3.up, fall.normalized)) * start;
         float t = 0f;
         while (t < 1f)
         {
@@ -540,7 +547,7 @@ public class Titan : MonoBehaviour
             yield return null;
         }
         GameAudio.Play(Sfx.Thud, transform.position, Mathf.Clamp(Height / 12f, 0.6f, 1.3f));
-        // đã ngã úp nên thân nằm dọc theo transform.up: đặt vòng bụi ở giữa thân, sát đất
+        // đã ngã xuống nên thân nằm dọc theo transform.up: đặt vòng bụi ở giữa thân, sát đất
         Vector3 middle = transform.position + transform.up * (Height * 0.5f);
         middle.y = transform.position.y;
         GameVfx.Dust(middle, Height * 0.4f);

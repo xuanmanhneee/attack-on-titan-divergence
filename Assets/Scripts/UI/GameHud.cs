@@ -12,23 +12,27 @@ public class GameHud : MonoBehaviour
     const float RefHeight = 1080f;
 
     static readonly Color Ivory = new Color(0.91f, 0.878f, 0.796f, 1f);
-    static readonly Color Brass = new Color(0.753f, 0.541f, 0.243f, 1f);
     static readonly Color Muted = new Color(0.659f, 0.667f, 0.624f, 1f);
     static readonly Color Danger = new Color(0.86f, 0.27f, 0.2f, 1f);
-    static readonly Color Good = new Color(0.36f, 0.72f, 0.58f, 1f);
+    static readonly Color Teal = new Color(0.341f, 0.765f, 0.612f, 1f);
+    static readonly Color Empty = new Color(0.91f, 0.251f, 0.184f, 1f);
+    const float LowGas = 0.2f;
 
     [Header("Layers (bật khi đang chơi)")]
     [SerializeField] GameObject[] layers = null;
 
     [Header("Vitals")]
-    [SerializeField] RectTransform hpFill = null;
-    [SerializeField] Text hpValue = null;
-    [SerializeField] RectTransform gasFill = null;
-    [SerializeField] Image gasFillImage = null;
-    [SerializeField] Text gasValue = null;
-    [SerializeField] RectTransform staminaFill = null;
-    [SerializeField] Image staminaFillImage = null;
-    [SerializeField] Text staminaValue = null;
+    [SerializeField] Image hpArc = null;
+    [Header("Avatar (thay ảnh: ghi đè file PNG trong Resources/UI/Hud/Avatar hoặc kéo sprite khác vào đây)")]
+    [SerializeField] Image portrait = null;
+    [SerializeField] Sprite humanAvatar = null;
+    [SerializeField] Sprite titanAvatar = null;
+    [Tooltip("Khung ảnh người: X, Y = góc dưới trái; W, H = kích thước (ảnh giữ đúng tỉ lệ bên trong)")]
+    [SerializeField] Rect humanAvatarRect = new Rect(43f, 48f, 100f, 98f);
+    [Tooltip("Khung ảnh titan, chỉnh riêng với ảnh người")]
+    [SerializeField] Rect titanAvatarRect = new Rect(43f, 48f, 100f, 98f);
+    [SerializeField] HudSlantBar gasBar = null;
+    [SerializeField] HudSlantBar staminaBar = null;
     [SerializeField] Text statusText = null;
     [SerializeField] Text lowGasText = null;
 
@@ -36,6 +40,7 @@ public class GameHud : MonoBehaviour
     [SerializeField] Text speedValue = null;
     [SerializeField] Text objectiveText = null;
     [SerializeField] Text subText = null;
+    [SerializeField] Text timerText = null;
     [SerializeField] CanvasGroup toastGroup = null;
     [SerializeField] Text toastText = null;
     [SerializeField] Text hintText = null;
@@ -45,6 +50,9 @@ public class GameHud : MonoBehaviour
     [SerializeField] RectTransform titanBarFill = null;
     [SerializeField] Image titanBarFillImage = null;
     [SerializeField] Text titanBarText = null;
+
+    [Header("Thanh máu titan")]
+    [SerializeField] float titanBarRange = 40f; // chỉ hiện khi người chơi cách titan không quá bấy nhiêu mét (tính trên mặt đất)
 
     [Header("FX")]
     [SerializeField] CanvasGroup hurtGroup = null;
@@ -65,11 +73,13 @@ public class GameHud : MonoBehaviour
     Camera cam;
     TimeFocus focus;
     PlayerStamina stamina;
+    TitanForm titanForm;
 
     string toast = "";
     float toastTimer;
     float shownGas = 1f, shownHp = 1f, shownStamina = 1f;
     float hurtFlash;
+    int shownSecond = -1;
     float lastHp = -1f;
     bool visible;
     Sprite titanFillSprite;
@@ -256,6 +266,7 @@ public class GameHud : MonoBehaviour
 
         UpdateVitals();
         UpdateSpeed();
+        UpdateTimer();
         UpdateObjective();
         UpdateMessages();
         hurtGroup.alpha = hurtFlash;
@@ -273,18 +284,27 @@ public class GameHud : MonoBehaviour
 
     void UpdateVitals()
     {
-        SetFill(hpFill, shownHp);
-        hpValue.text = health != null ? Mathf.CeilToInt(health.Current).ToString() : "";
+        hpArc.fillAmount = shownHp; // cung đỏ tụt từ trên xuống
+
+        if (titanForm == null) titanForm = odm.GetComponent<TitanForm>();
+        bool asTitan = titanForm != null && titanForm.IsTitan;
+        Sprite avatar = asTitan ? titanAvatar : humanAvatar;
+        Rect frame = asTitan ? titanAvatarRect : humanAvatarRect;
+        // Ảnh bị lật (xoay Y 180 hoặc Scale X âm) thì vẽ sang trái điểm neo, nên bù thêm chiều rộng để vẫn nằm đúng khung.
+        RectTransform pr = portrait.rectTransform;
+        bool mirrored = (pr.localRotation * Vector3.right).x * pr.localScale.x < 0f;
+        pr.anchoredPosition = new Vector2(mirrored ? frame.xMax : frame.x, frame.y);
+        portrait.rectTransform.sizeDelta = frame.size;
+        if (portrait.sprite != avatar) portrait.sprite = avatar;
+        portrait.enabled = avatar != null;
 
         float g = odm.GasNormalized;
-        SetFill(gasFill, shownGas);
-        gasFillImage.color = shownGas >= 0.5f ? Good : (shownGas >= 0.2f ? Brass : Danger);
-        gasValue.text = Mathf.RoundToInt(g * 100f) + "%";
+        gasBar.Amount = shownGas;
+        gasBar.color = g < LowGas ? Empty : Teal;
 
-        SetFill(staminaFill, shownStamina);
+        staminaBar.Amount = shownStamina;
         bool exhausted = stamina != null && stamina.Exhausted;
-        staminaFillImage.color = exhausted ? Danger : Ivory;
-        staminaValue.text = stamina != null ? stamina.Percent + "%" : "";
+        staminaBar.color = exhausted ? Danger : Ivory;
 
         string msg = null; Color col = Muted;
         if (stamina != null)
@@ -295,12 +315,20 @@ public class GameHud : MonoBehaviour
         statusText.text = msg ?? "";
         statusText.color = col;
 
-        lowGasText.enabled = g < 0.2f && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f;
+        lowGasText.enabled = g < LowGas && Mathf.Repeat(Time.unscaledTime, 0.8f) < 0.4f;
     }
 
     void UpdateSpeed()
     {
         speedValue.text = odm.Speed.ToString("F0");
+    }
+
+    void UpdateTimer()
+    {
+        int s = Mathf.FloorToInt(gm.PlayTime);
+        if (s == shownSecond) return;
+        shownSecond = s;
+        timerText.text = (s / 60).ToString("00") + ":" + (s % 60).ToString("00");
     }
 
     void UpdateObjective()
@@ -350,10 +378,10 @@ public class GameHud : MonoBehaviour
                 if (!ToCanvas(t.Nape.position, out p, out z) || z > 140f) continue;
                 bool inRange = Vector3.Distance(cam.transform.position, t.Nape.position) <= combat.napeReach;
                 var it = napes.Next();
-                float size = inRange ? 56f : 30f;
+                float size = inRange ? 80f : 44f;
                 it.rt.sizeDelta = new Vector2(size, size);
                 it.rt.anchoredPosition = p;
-                Tint(it, inRange ? new Color(1f, 0.86f, 0.25f, 1f) : new Color(1f, 0.3f, 0.2f, 0.75f));
+                Tint(it, new Color(1f, 1f, 1f, inRange ? 1f : 0.7f)); // màu đỏ nằm sẵn trong sprite
             }
         }
         napes.End();
@@ -367,8 +395,11 @@ public class GameHud : MonoBehaviour
             foreach (Titan t in Titan.All)
             {
                 if (t == null || t.IsDead) continue;
+                Vector3 away = t.transform.position - odm.transform.position;
+                away.y = 0f; // đu cao trên đầu titan vẫn tính là gần
+                if (away.sqrMagnitude > titanBarRange * titanBarRange) continue;
                 Vector2 p; float z;
-                if (!ToCanvas(t.transform.position + Vector3.up * (t.Height + 1.5f), out p, out z) || z > 100f) continue;
+                if (!ToCanvas(t.transform.position + Vector3.up * (t.Height + 1.5f), out p, out z)) continue;
                 var it = titanBars.Next();
                 it.rt.anchoredPosition = p;
                 it.rt.localScale = Vector3.one * Mathf.Clamp(60f / z, 0.6f, 1.4f);
@@ -394,7 +425,7 @@ public class GameHud : MonoBehaviour
                 if (front)
                 {
                     p.x = Mathf.Clamp(p.x, -960f + 190f, 960f - 190f);
-                    p.y = Mathf.Clamp(p.y, -260f, 410f);
+                    p.y = Mathf.Clamp(p.y, -260f, 360f); // chừa chỗ cho ô nhiệm vụ ở góc trên phải
                 }
                 else
                 {
