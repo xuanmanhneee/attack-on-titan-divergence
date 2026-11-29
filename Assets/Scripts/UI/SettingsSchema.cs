@@ -91,6 +91,7 @@ public static class SettingsSchema
             Slider("fov", "Góc nhìn (FOV)", 60f, 100f, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => v.ToString("0") + "°"),
             Toggle("slowmo", "Làm chậm thời gian trên không", () => GameSettings.SlowMo, v => GameSettings.SlowMo = v),
             Toggle("finisher", "Cảnh kết liễu titan cuối", () => GameSettings.Finisher, v => GameSettings.Finisher = v),
+            Toggle("speedLines", "Vệt tốc độ khi bay nhanh", () => GameSettings.SpeedLines, v => GameSettings.SpeedLines = v),
             Toggle("smartAim", "Ngắm hỗ trợ (smart aim)", () => GameSettings.SmartAim, v => GameSettings.SmartAim = v),
             Toggle("autoReel", "Tự thu dây khi nhìn về phía móc", () => GameSettings.AutoReel, v => GameSettings.AutoReel = v),
             Toggle("autoRelease", "Tự nhả dây khi vượt điểm neo", () => GameSettings.AutoRelease, v => GameSettings.AutoRelease = v),
@@ -119,6 +120,7 @@ public static class SettingsSchema
             Cycle("fps", "Giới hạn FPS", FpsNames,
                   () => Mathf.Max(0, Array.IndexOf(GameSettings.FpsOptions, GameSettings.FpsLimit)),
                   i => GameSettings.FpsLimit = GameSettings.FpsOptions[i]),
+            Toggle("toon", "Đồ họa hoạt hình (viền nét)", () => GameSettings.Toon, v => GameSettings.Toon = v),
             Toggle("screenShake", "Rung màn hình (dạng titan)", () => GameSettings.ScreenShake, v => GameSettings.ScreenShake = v)
         };
 

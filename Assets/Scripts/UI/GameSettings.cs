@@ -15,6 +15,7 @@ public static class GameSettings
     public static float Fov = 75f;
     public static bool SlowMo = true;       // làm chậm thời gian khi ở trên không
     public static bool Finisher = true;     // cảnh kết liễu cinematic khi hạ titan cuối
+    public static bool SpeedLines = true;   // vệt tốc độ ở viền màn hình khi bay nhanh
     // Mặc định TẮT cả bốn: ODM của codex được chỉnh theo kiểu thủ công (móc đúng chỗ ngắm, tự nhả/thu dây do người chơi)
     public static bool SmartAim = false;    // ngắm hỗ trợ
     public static bool AutoReel = false;    // tự thu dây nhẹ khi nhìn về phía móc
@@ -35,6 +36,7 @@ public static class GameSettings
     public static bool Fullscreen = true;
     public static int ResW, ResH;           // 0 = giữ nguyên độ phân giải hiện tại
     public static bool VSync = true;
+    public static bool Toon = true;         // đồ họa kiểu hoạt hình (viền nét, mảng sáng tối)
     public static bool ScreenShake = true;  // rung màn hình khi là titan (chạy, tiếp đất)
     public static int FpsLimit = 0;         // 0 = không giới hạn
     public static readonly int[] FpsOptions = { 0, 30, 60, 90, 120, 144, 240 };
@@ -91,6 +93,7 @@ public static class GameSettings
         Fov = PlayerPrefs.GetFloat(P + "fov", Fov);
         SlowMo = PlayerPrefs.GetInt(P + "slowmo", SlowMo ? 1 : 0) == 1;
         Finisher = PlayerPrefs.GetInt(P + "finisher", Finisher ? 1 : 0) == 1;
+        SpeedLines = PlayerPrefs.GetInt(P + "speedLines", SpeedLines ? 1 : 0) == 1;
         SmartAim = PlayerPrefs.GetInt(P + "smartAim", SmartAim ? 1 : 0) == 1;
         AutoReel = PlayerPrefs.GetInt(P + "autoReel", AutoReel ? 1 : 0) == 1;
         AutoRelease = PlayerPrefs.GetInt(P + "autoRelease", AutoRelease ? 1 : 0) == 1;
@@ -110,6 +113,7 @@ public static class GameSettings
         ResW = PlayerPrefs.GetInt(P + "resW", 0);
         ResH = PlayerPrefs.GetInt(P + "resH", 0);
         VSync = PlayerPrefs.GetInt(P + "vsync", VSync ? 1 : 0) == 1;
+        Toon = PlayerPrefs.GetInt(P + "toon", Toon ? 1 : 0) == 1;
         FpsLimit = PlayerPrefs.GetInt(P + "fps", 0);
         ScreenShake = PlayerPrefs.GetInt(P + "screenShake", ScreenShake ? 1 : 0) == 1;
 
@@ -124,6 +128,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(P + "fov", Fov);
         PlayerPrefs.SetInt(P + "slowmo", SlowMo ? 1 : 0);
         PlayerPrefs.SetInt(P + "finisher", Finisher ? 1 : 0);
+        PlayerPrefs.SetInt(P + "speedLines", SpeedLines ? 1 : 0);
         PlayerPrefs.SetInt(P + "smartAim", SmartAim ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoReel", AutoReel ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoRelease", AutoRelease ? 1 : 0);
@@ -136,6 +141,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(P + "resW", ResW);
         PlayerPrefs.SetInt(P + "resH", ResH);
         PlayerPrefs.SetInt(P + "vsync", VSync ? 1 : 0);
+        PlayerPrefs.SetInt(P + "toon", Toon ? 1 : 0);
         PlayerPrefs.SetInt(P + "fps", FpsLimit);
         PlayerPrefs.SetInt(P + "screenShake", ScreenShake ? 1 : 0);
 
@@ -202,7 +208,7 @@ public static class GameSettings
         switch (section)
         {
             case 0:
-                MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true; Finisher = true;
+                MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true; Finisher = true; SpeedLines = true;
                 SmartAim = false; AutoReel = false; AutoRelease = false; AnchorLift = false;
                 WatchPrologue = true; TitanCutscene = 2;
                 Commit();
@@ -212,7 +218,7 @@ public static class GameSettings
                 Commit();
                 break;
             case 2:
-                Fullscreen = true; VSync = true; ScreenShake = true; FpsLimit = 0; ResW = 0; ResH = 0;
+                Fullscreen = true; VSync = true; Toon = true; ScreenShake = true; FpsLimit = 0; ResW = 0; ResH = 0;
                 Commit(true);
                 break;
             case 3:

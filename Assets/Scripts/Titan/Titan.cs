@@ -540,7 +540,10 @@ public class Titan : MonoBehaviour
             yield return null;
         }
         GameAudio.Play(Sfx.Thud, transform.position, Mathf.Clamp(Height / 12f, 0.6f, 1.3f));
-        GameVfx.Burst(transform.position + Vector3.up * 0.5f, new Color(0.75f, 0.72f, 0.65f, 0.7f), 24, 7f, Height * 0.12f, 1.2f);
+        // đã ngã úp nên thân nằm dọc theo transform.up: đặt vòng bụi ở giữa thân, sát đất
+        Vector3 middle = transform.position + transform.up * (Height * 0.5f);
+        middle.y = transform.position.y;
+        GameVfx.Dust(middle, Height * 0.4f);
         yield return new WaitForSeconds(4f);
 
         Vector3 p0 = transform.position;

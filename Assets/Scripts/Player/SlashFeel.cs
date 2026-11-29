@@ -93,8 +93,9 @@ public class SlashFeel : MonoBehaviour
         if (c != null) c.fieldOfView += Mathf.Lerp(fovKickMin, fovKickMax, p);
 
         // máu phụt + hơi nước (hạt chạy theo thời gian game nên gần như đứng lại lúc dừng hình)
-        GameVfx.Burst(point, new Color(0.55f, 0.02f, 0.02f, 0.95f), Mathf.RoundToInt(Mathf.Lerp(26f, 60f, p)), Mathf.Lerp(9f, 18f, p), 0.45f, 0.8f);
-        GameVfx.Burst(point, new Color(1f, 1f, 1f, 0.8f), 22, Mathf.Lerp(5f, 10f, p), 1.1f, 1f);
+        // máu phụt về phía người chơi, theo hướng nhát chém và hơi lên trên
+        Vector3 spray = (odm.cameraTransform.position - point).normalized * 0.5f + odm.cameraTransform.right * (trailSide * 0.7f) + Vector3.up * 0.6f;
+        GameVfx.Blood(point, spray, Mathf.Lerp(0.55f, 1f, p));
         GameVfx.Steam(point, 0.9f, 2.5f);
 
         // lớp âm thanh: tiếng phập trầm + tiếng thép sáng
@@ -115,7 +116,7 @@ public class SlashFeel : MonoBehaviour
         trailPower = 0.75f;
         shake.Add(bodyShake);
         Kick(0.4f);
-        GameVfx.Burst(point, new Color(0.55f, 0.02f, 0.02f, 0.9f), 12, 6f, 0.3f, 0.5f);
+        GameVfx.Blood(point, (odm.cameraTransform.position - point).normalized + Vector3.up * 0.4f, 0.15f);
         GameAudio.Play2D(Sfx.Impact, 0.35f, 0.9f);
         HitStop(bodyStop);
     }

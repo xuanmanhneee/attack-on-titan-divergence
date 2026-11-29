@@ -434,8 +434,8 @@ public class NapeFinisher : MonoBehaviour
     {
         KillTarget();
         Vector3 wound = Vector3.Lerp(napePoint, cutPoint, 0.75f); // máu phun ở mặt da, không bị đầu che
-        GameVfx.Burst(wound, new Color(0.55f, 0.02f, 0.02f, 0.95f), 90, 16f, 0.55f, 1.1f);
-        GameVfx.Burst(wound, new Color(1f, 1f, 1f, 0.8f), 30, 9f, 1.4f, 1.2f);
+        GameVfx.Blood(wound, titanBack + flightDir * 0.6f + Vector3.up * 0.7f, 1f);
+        GameVfx.Blood(wound, titanBack * 0.5f - flightDir * 0.5f + Vector3.up, 0.8f);
         GameVfx.Steam(wound, 1.3f, 3f);
         GameAudio.Play2D(Sfx.SlashHit, 1f);
         GameAudio.Play2D(Sfx.Impact, 1f, 0.6f);

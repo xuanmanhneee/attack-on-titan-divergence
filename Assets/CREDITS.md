@@ -24,3 +24,4 @@ WRAD Arms by wriks — CC0 1.0 — https://github.com/wwwriks/wrad-arms
 
 - Font **Bangers** (Vernon Adams / The Bangers Project Authors) — SIL Open Font License 1.1 — `Assets/Resources/UI/MangaFont.ttf`, nguồn: github.com/google/fonts (ofl/bangers).
 - Âm thanh UI (hover, click, back, slam) lấy từ **Kenney – Interface Sounds** — CC0 — `Assets/Resources/UI/Audio/`, bản đóng gói WAV từ github.com/Calinou/kenney-interface-sounds.
+| Particle Pack (khói, máu, bụi, vệt tốc độ) by Kenney | https://opengameart.org/content/particle-pack-80-sprites | CC0 1.0 |
