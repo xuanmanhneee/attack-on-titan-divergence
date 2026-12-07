@@ -12,6 +12,8 @@ public class PlayerCombat : MonoBehaviour
     public float napeReach = 10f;
     public float bodyReach = 5f;
     public float slashAngle = 80f;
+    [Tooltip("Chế độ tự động: lại gần gáy trong tầm này (không cần nhìn đúng hướng) là tự chém.")]
+    public float autoReach = 7f;
 
     [Header("Sát thương")]
     public float bodyDamage = 8f;
@@ -59,9 +61,20 @@ public class PlayerCombat : MonoBehaviour
         cooldown -= dt;
 
         if (GameInput.GetKeyDown(KeyCode.F) || GameInput.GetMouseButtonDown(2)) Slash();
+        else if (GameSettings.CombatMode == 1 && cooldown <= 0f && AutoTargetInReach()) Slash(true);
     }
 
-    void Slash()
+    // Chế độ tự động: có gáy titan nào đủ gần để tự chém không
+    bool AutoTargetInReach()
+    {
+        if (odm == null || odm.cameraTransform == null) return false;
+        foreach (Titan t in Titan.All)
+            if (t != null && !t.IsDead && t.Nape != null
+                && Vector3.Distance(odm.cameraTransform.position, t.Nape.position) <= autoReach) return true;
+        return false;
+    }
+
+    void Slash(bool auto = false)
     {
         if (cooldown > 0f) return;
         if (stamina != null && !stamina.TrySpend(stamina.stats.slashCost)) { Feedback?.Invoke(stamina.Exhausted ? "Kiệt sức! Hãy nghỉ" : "Không đủ thể lực để chém"); return; }
@@ -78,7 +91,7 @@ public class PlayerCombat : MonoBehaviour
 
             // 1) Gáy
             Vector3 toNape = t.Nape.position - cam.position;
-            if (toNape.magnitude <= napeReach && Vector3.Angle(cam.forward, toNape) <= slashAngle)
+            if (toNape.magnitude <= (auto ? autoReach : napeReach) && (auto || Vector3.Angle(cam.forward, toNape) <= slashAngle))
             {
                 // Con titan cuối: giao cho cảnh kết liễu (nó sẽ tự hạ titan đúng nhịp chém)
                 if (finisher != null && finisher.TryPlay(t))

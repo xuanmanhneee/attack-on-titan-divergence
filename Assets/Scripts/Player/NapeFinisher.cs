@@ -729,7 +729,6 @@ public class NapeFinisher : MonoBehaviour
             if (!target.IsDead)
             {
                 target.enabled = true;
-                if (napeMarker != null) napeMarker.enabled = true;
             }
         }
 

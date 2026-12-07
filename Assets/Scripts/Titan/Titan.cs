@@ -534,8 +534,8 @@ public class Titan : MonoBehaviour
     IEnumerator FallRoutine()
     {
         Quaternion start = transform.rotation;
-        // Ngã ra xa người chém. Không rõ ai đánh (hoặc người đứng ngay trên đầu) thì ngã úp về phía trước.
-        Vector3 fall = attackerPos.HasValue ? Vector3.ProjectOnPlane(transform.position - attackerPos.Value, Vector3.up) : Vector3.zero;
+        // Ngã ngược hướng tấn công (về phía người chém). Không rõ ai đánh (hoặc người đứng ngay trên đầu) thì ngã úp về phía trước.
+        Vector3 fall = attackerPos.HasValue ? Vector3.ProjectOnPlane(attackerPos.Value - transform.position, Vector3.up) : Vector3.zero;
         if (fall.sqrMagnitude < 0.04f) fall = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
         Quaternion end = Quaternion.AngleAxis(90f, Vector3.Cross(Vector3.up, fall.normalized)) * start;
         float t = 0f;

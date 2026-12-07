@@ -15,6 +15,8 @@ public static class GameSettings
     public static float Fov = 75f;
     public static bool SlowMo = true;       // làm chậm thời gian khi ở trên không
     public static bool Finisher = true;     // cảnh kết liễu cinematic khi hạ titan cuối
+    public static int CombatMode = 0;       // 0 = thủ công (tự đu, tự ngắm, bấm F chém), 1 = tự động (đủ gần gáy titan thì tự chém)
+    public static readonly string[] CombatModeOptions = { "Thủ công (khó)", "Tự động (dễ)" };
     public static bool SpeedLines = true;   // vệt tốc độ ở viền màn hình khi bay nhanh
     // Mặc định TẮT cả bốn: ODM của codex được chỉnh theo kiểu thủ công (móc đúng chỗ ngắm, tự nhả/thu dây do người chơi)
     public static bool SmartAim = false;    // ngắm hỗ trợ
@@ -93,6 +95,7 @@ public static class GameSettings
         Fov = PlayerPrefs.GetFloat(P + "fov", Fov);
         SlowMo = PlayerPrefs.GetInt(P + "slowmo", SlowMo ? 1 : 0) == 1;
         Finisher = PlayerPrefs.GetInt(P + "finisher", Finisher ? 1 : 0) == 1;
+        CombatMode = Mathf.Clamp(PlayerPrefs.GetInt(P + "combatMode", CombatMode), 0, 1);
         SpeedLines = PlayerPrefs.GetInt(P + "speedLines", SpeedLines ? 1 : 0) == 1;
         SmartAim = PlayerPrefs.GetInt(P + "smartAim", SmartAim ? 1 : 0) == 1;
         AutoReel = PlayerPrefs.GetInt(P + "autoReel", AutoReel ? 1 : 0) == 1;
@@ -128,6 +131,7 @@ public static class GameSettings
         PlayerPrefs.SetFloat(P + "fov", Fov);
         PlayerPrefs.SetInt(P + "slowmo", SlowMo ? 1 : 0);
         PlayerPrefs.SetInt(P + "finisher", Finisher ? 1 : 0);
+        PlayerPrefs.SetInt(P + "combatMode", CombatMode);
         PlayerPrefs.SetInt(P + "speedLines", SpeedLines ? 1 : 0);
         PlayerPrefs.SetInt(P + "smartAim", SmartAim ? 1 : 0);
         PlayerPrefs.SetInt(P + "autoReel", AutoReel ? 1 : 0);
@@ -210,7 +214,7 @@ public static class GameSettings
             case 0:
                 MouseSens = 1f; InvertY = false; Fov = 75f; SlowMo = true; Finisher = true; SpeedLines = true;
                 SmartAim = false; AutoReel = false; AutoRelease = false; AnchorLift = false;
-                WatchPrologue = true; TitanCutscene = 2;
+                WatchPrologue = true; TitanCutscene = 2; CombatMode = 0;
                 Commit();
                 break;
             case 1:

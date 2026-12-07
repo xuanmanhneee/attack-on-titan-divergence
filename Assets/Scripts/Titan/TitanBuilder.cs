@@ -40,6 +40,7 @@ static class TitanBuilder
                         new Color(1f, 0.15f, 0.1f), false);
         nape.name = "t.Nape";
         t.Nape = nape.transform;
+        var napeRend = nape.GetComponent<Renderer>(); if (napeRend != null) napeRend.enabled = false; // ẩn điểm đỏ, collider/vị trí gáy vẫn giữ
     }
 
     // Titan vô tri có tỷ lệ cơ thể và khuôn mặt cố tình bất thường. Các model này
@@ -143,6 +144,7 @@ static class TitanBuilder
             new Color(1f, 0.15f, 0.1f), false);
         nape.name = "t.Nape";
         t.Nape = nape.transform;
+        var napeRend = nape.GetComponent<Renderer>(); if (napeRend != null) napeRend.enabled = false; // ẩn điểm đỏ, collider/vị trí gáy vẫn giữ
     }
 
     // ================= MODEL THẬT (FBX trong Resources) =================
@@ -297,6 +299,7 @@ static class TitanBuilder
                         new Color(1f, 0.15f, 0.1f), false);
         nape.name = "t.Nape";
         t.Nape = nape.transform;
+        var napeRend = nape.GetComponent<Renderer>(); if (napeRend != null) napeRend.enabled = false; // ẩn điểm đỏ, collider/vị trí gáy vẫn giữ
 
         t.sway = visual;
         t.clips = TitanClipPlayer.TryCreate(model, def.modelPath);

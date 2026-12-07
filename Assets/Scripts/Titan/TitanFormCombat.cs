@@ -118,7 +118,7 @@ class TitanFormCombat
             Vector3 toNape = t.Nape.position - f.cam.position;
             if (toNape.magnitude <= reach + 1.5f && Vector3.Angle(f.cam.forward, toNape) <= f.punchAngle * 0.6f)
             {
-                t.Damage(damage * f.napeMultiplier);
+                t.Damage(damage * f.napeMultiplier, f.transform.position);
                 hitAny = true;
                 continue;
             }
@@ -129,7 +129,7 @@ class TitanFormCombat
                 Vector3 to = col.ClosestPoint(f.cam.position) - f.cam.position;
                 if (to.magnitude <= reach && Vector3.Angle(f.cam.forward, to) <= f.punchAngle)
                 {
-                    t.Damage(damage);
+                    t.Damage(damage, f.transform.position);
                     hitAny = true;
                     break;
                 }
