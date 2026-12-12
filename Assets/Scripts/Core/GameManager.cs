@@ -9,6 +9,12 @@ public class GameManager : MonoBehaviour
 {
     public enum State { Title, Loading, Playing, Paused, Won, Lost }
 
+    public event System.EventHandler<OnGameEndedEventArgs> OnGameEnded;
+    public class OnGameEndedEventArgs : System.EventArgs
+    {
+        public bool won;
+    }
+
     [Header("Đợt titan")]
     public int totalWaves = 3;
     public int firstWaveTitans = 2;
@@ -104,6 +110,7 @@ public class GameManager : MonoBehaviour
             Debug.LogError("[GameManager] Player thiếu PlayerCombat/TimeFocus/TitanForm/Health. Dùng prefab Assets/Prefabs/Player.", odm);
         playerHealth.Init(playerMaxHealth);
         playerHealth.Died += OnPlayerDied;
+        gameObject.AddComponent<MissionStats>();
 
         Titan.Killed += OnTitanKilled;
         PlayerCombat.Feedback += Say;
@@ -326,6 +333,7 @@ public class GameManager : MonoBehaviour
         Current = s;
         ApplyState(true);
         menu.ShowResult(s == State.Won, kills, playTime);
+        OnGameEnded?.Invoke(this, new OnGameEndedEventArgs { won = s == State.Won });
     }
 
     void ApplyState(bool stopped)
