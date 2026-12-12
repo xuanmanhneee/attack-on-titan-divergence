@@ -184,7 +184,9 @@ public class GameManager : MonoBehaviour
                GameSettings.KeyName(GameSettings.KeyOf(2)) + ": thu dây   " +
                GameSettings.KeyName(GameSettings.KeyOf(3)) + ": gas   " +
                "G: hoá titan   V: đổi camera   " +
-               GameSettings.KeyName(GameSettings.KeyOf(5)) + ": làm chậm   Esc: tạm dừng";
+               GameSettings.KeyName(GameSettings.KeyOf(5)) + ": làm chậm   " +
+               (WorldMap.Instance != null ? WorldMap.Instance.GetToggleKeysText() + ": bản đồ   " : "") +
+               "Esc: tạm dừng";
     }
 
     const string TitanHint =

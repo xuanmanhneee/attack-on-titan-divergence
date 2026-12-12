@@ -47,11 +47,11 @@ public static class GameSettings
     // Code game luôn hỏi theo phím MẶC ĐỊNH (DefaultKeys); GameInput đổi sang phím người chơi đã gán.
     public static readonly string[] ActionLabels =
     {
-        "Bắn móc trái", "Bắn móc phải", "Thu dây mạnh", "Gas / lướt", "Chém", "Làm chậm thời gian"
+        "Bắn móc trái", "Bắn móc phải", "Thu dây mạnh", "Gas / lướt", "Chém", "Làm chậm thời gian", "Mở bản đồ"
     };
     public static readonly KeyCode[] DefaultKeys =
     {
-        KeyCode.Q, KeyCode.E, KeyCode.Space, KeyCode.LeftShift, KeyCode.F, KeyCode.T
+        KeyCode.Q, KeyCode.E, KeyCode.Space, KeyCode.LeftShift, KeyCode.F, KeyCode.T, KeyCode.M
     };
     static readonly KeyCode[] keys = (KeyCode[])DefaultKeys.Clone();
 
