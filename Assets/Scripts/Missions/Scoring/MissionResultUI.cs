@@ -12,6 +12,8 @@ public class MissionResultUI : MonoBehaviour
     [SerializeField] private Text topSpeedText;
     [SerializeField] private Text gradeText;
     [SerializeField] private Text scoreText;
+    [SerializeField] private Text recordText;
+    [SerializeField] private GameObject newRecordGameObject;
 
     [SerializeField] private Color highGradeColor;
     [SerializeField] private Color normalGradeColor;
@@ -30,7 +32,9 @@ public class MissionResultUI : MonoBehaviour
     private void Start()
     {
         MissionStats.Instance.OnMissionEvaluated += MissionStats_OnMissionEvaluated;
+        MissionRecords.Instance.OnRecordsUpdated += MissionRecords_OnRecordsUpdated;
 
+        newRecordGameObject.SetActive(false);
         Hide();
     }
 
@@ -40,12 +44,43 @@ public class MissionResultUI : MonoBehaviour
         {
             MissionStats.Instance.OnMissionEvaluated -= MissionStats_OnMissionEvaluated;
         }
+        if (MissionRecords.Instance != null)
+        {
+            MissionRecords.Instance.OnRecordsUpdated -= MissionRecords_OnRecordsUpdated;
+        }
     }
 
     private void MissionStats_OnMissionEvaluated(object sender, MissionStats.OnMissionEvaluatedEventArgs e)
     {
         UpdateVisual(e.missionResult);
         Show();
+    }
+
+    private void MissionRecords_OnRecordsUpdated(object sender, MissionRecords.OnRecordsUpdatedEventArgs e)
+    {
+        UpdateRecordVisual();
+        newRecordGameObject.SetActive(e.isNewBestScore || e.isNewFastestWin);
+    }
+
+    private void UpdateRecordVisual()
+    {
+        MissionRecords missionRecords = MissionRecords.Instance;
+        if (!missionRecords.HasBestScore() && !missionRecords.HasFastestWinTime())
+        {
+            recordText.text = "Chưa có kỷ lục";
+            return;
+        }
+
+        string record = "Kỷ lục";
+        if (missionRecords.HasBestScore())
+        {
+            record += "  " + missionRecords.GetBestScore() + " (" + missionRecords.GetBestGrade() + ")";
+        }
+        if (missionRecords.HasFastestWinTime())
+        {
+            record += "  ·  " + FormatTime(missionRecords.GetFastestWinTime());
+        }
+        recordText.text = record;
     }
 
     private void UpdateVisual(MissionResult missionResult)

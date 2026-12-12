@@ -88,6 +88,7 @@ public class GameManager : MonoBehaviour
         var go = new GameObject("GameManager");
         go.AddComponent<GameManager>();
         go.AddComponent<MissionStats>(); // tạo trước Start của scene để UI đăng ký sự kiện được
+        go.AddComponent<MissionRecords>();
     }
 
     void Start()
