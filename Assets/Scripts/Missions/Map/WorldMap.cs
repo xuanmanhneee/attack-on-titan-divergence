@@ -186,6 +186,11 @@ public class WorldMap : MonoBehaviour
         return worldRect.width / worldRect.height;
     }
 
+    public Rect GetWorldRect()
+    {
+        return worldRect;
+    }
+
     public Vector2 WorldToMapNormalized(Vector3 worldPosition)
     {
         return new Vector2(
