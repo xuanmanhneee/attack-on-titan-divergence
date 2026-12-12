@@ -1,31 +1,29 @@
 using UnityEngine;
 using UnityEngine.UI;
 
-// Khung kỷ lục cá nhân ở menu chính: có kỷ lục thì hiện, chưa có thì ẩn.
+// Khung kỷ lục cá nhân ở menu chính: điểm, hạng và thời gian của lượt thắng giữ kỷ lục; chưa có thì ẩn.
 public class MainMenuRecordUI : MonoBehaviour
 {
-    [SerializeField] private Text bestScoreText;
-    [SerializeField] private Text fastestWinText;
+    [SerializeField] private Text scoreText;
+    [SerializeField] private Text playTimeText;
 
     private void Start()
     {
-        MissionRecordsSave.Data records = MissionRecordsSave.Load();
-        if (!records.HasAnyRecord())
+        MissionRecordsSave.Data record = MissionRecordsSave.Load();
+        if (!record.HasRecord())
         {
             Hide();
             return;
         }
 
-        UpdateVisual(records);
+        UpdateVisual(record);
         Show();
     }
 
-    private void UpdateVisual(MissionRecordsSave.Data records)
+    private void UpdateVisual(MissionRecordsSave.Data record)
     {
-        bestScoreText.text = records.bestScore + "  ·  RANK " + records.bestGrade;
-        fastestWinText.text = records.HasFastestWinTime()
-            ? "Fastest win  " + FormatTime(records.fastestWinTime)
-            : "No victory yet";
+        scoreText.text = record.score + "  ·  RANK " + record.grade;
+        playTimeText.text = "Clear time  " + FormatTime(record.playTime);
     }
 
     private string FormatTime(float seconds)

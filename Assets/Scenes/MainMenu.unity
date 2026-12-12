@@ -3086,7 +3086,7 @@ GameObject:
   - component: {fileID: 710372678}
   - component: {fileID: 710372677}
   m_Layer: 0
-  m_Name: FastestWin
+  m_Name: PlayTime
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3144,7 +3144,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 1
     m_VerticalOverflow: 1
     m_LineSpacing: 1
-  m_Text: Fastest win  00:00
+  m_Text: Clear time  00:00
 --- !u!222 &710372678
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -4709,8 +4709,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: df28b766f92b2d6459a4bc1812e74fac, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuRecordUI
-  bestScoreText: {fileID: 979367249}
-  fastestWinText: {fileID: 710372677}
+  scoreText: {fileID: 979367249}
+  playTimeText: {fileID: 710372677}
 --- !u!114 &970132401
 MonoBehaviour:
   m_ObjectHideFlags: 0

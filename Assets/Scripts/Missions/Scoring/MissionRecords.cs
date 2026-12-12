@@ -1,20 +1,20 @@
 using System;
 using UnityEngine;
 
-// Kỷ lục cá nhân: điểm cao nhất (kèm hạng) và thời gian thắng nhanh nhất; lưu qua MissionRecordsSave.
+// Kỷ lục cá nhân: chỉ lượt thắng mới được so, điểm cao hơn thì lưu điểm, hạng và thời gian của lượt đó.
 // Được tạo cùng GameManager (GameManager.AutoCreate).
 public class MissionRecords : MonoBehaviour
 {
     public static MissionRecords Instance { get; private set; }
 
-    public event EventHandler<OnRecordsUpdatedEventArgs> OnRecordsUpdated;
-    public class OnRecordsUpdatedEventArgs : EventArgs
+    public event EventHandler<OnRecordEvaluatedEventArgs> OnRecordEvaluated;
+    public class OnRecordEvaluatedEventArgs : EventArgs
     {
-        public bool isNewBestScore;
-        public bool isNewFastestWin;
+        public bool isNewRecord;
+        public MissionRecordsSave.Data previousRecord;
     }
 
-    private MissionRecordsSave.Data records;
+    private MissionRecordsSave.Data record;
 
     private void Awake()
     {
@@ -24,7 +24,7 @@ public class MissionRecords : MonoBehaviour
         }
         Instance = this;
 
-        records = MissionRecordsSave.Load();
+        record = MissionRecordsSave.Load();
     }
 
     private void Start()
@@ -46,61 +46,32 @@ public class MissionRecords : MonoBehaviour
 
     private void MissionStats_OnMissionEvaluated(object sender, MissionStats.OnMissionEvaluatedEventArgs e)
     {
-        bool isNewBestScore = TryUpdateBestScore(e.missionResult);
-        bool isNewFastestWin = TryUpdateFastestWin(e.missionResult);
+        MissionRecordsSave.Data previousRecord = record;
+        bool isNewRecord = IsNewRecord(e.missionResult);
 
-        if (isNewBestScore || isNewFastestWin)
+        if (isNewRecord)
         {
-            MissionRecordsSave.Save(records);
+            record = new MissionRecordsSave.Data
+            {
+                score = e.missionResult.totalScore,
+                grade = e.missionResult.grade,
+                playTime = e.missionResult.playTime
+            };
+            MissionRecordsSave.Save(record);
         }
 
-        OnRecordsUpdated?.Invoke(this, new OnRecordsUpdatedEventArgs
+        OnRecordEvaluated?.Invoke(this, new OnRecordEvaluatedEventArgs
         {
-            isNewBestScore = isNewBestScore,
-            isNewFastestWin = isNewFastestWin
+            isNewRecord = isNewRecord,
+            previousRecord = previousRecord
         });
     }
 
-    private bool TryUpdateBestScore(MissionResult missionResult)
-    {
-        if (missionResult.totalScore <= records.bestScore) return false;
-
-        records.bestScore = missionResult.totalScore;
-        records.bestGrade = missionResult.grade;
-        return true;
-    }
-
-    private bool TryUpdateFastestWin(MissionResult missionResult)
+    private bool IsNewRecord(MissionResult missionResult)
     {
         if (!missionResult.won) return false;
-        if (records.HasFastestWinTime() && missionResult.playTime >= records.fastestWinTime) return false;
+        if (!record.HasRecord()) return true;
 
-        records.fastestWinTime = missionResult.playTime;
-        return true;
-    }
-
-    public bool HasBestScore()
-    {
-        return records.HasBestScore();
-    }
-
-    public int GetBestScore()
-    {
-        return records.bestScore;
-    }
-
-    public MissionResult.Grade GetBestGrade()
-    {
-        return records.bestGrade;
-    }
-
-    public bool HasFastestWinTime()
-    {
-        return records.HasFastestWinTime();
-    }
-
-    public float GetFastestWinTime()
-    {
-        return records.fastestWinTime;
+        return missionResult.totalScore > record.score;
     }
 }

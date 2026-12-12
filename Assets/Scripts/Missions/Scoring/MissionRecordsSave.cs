@@ -1,31 +1,22 @@
 using UnityEngine;
 
 // Đọc/ghi kỷ lục bằng PlayerPrefs. Dùng chung cho MissionRecords (trong trận) và MainMenuRecordUI (menu chính).
+// Kỷ lục chỉ tính lượt thắng: điểm cao nhất, kèm hạng và thời gian của chính lượt đó.
 public static class MissionRecordsSave
 {
-    private const string PLAYER_PREFS_BEST_SCORE = "MissionBestScore";
-    private const string PLAYER_PREFS_BEST_GRADE = "MissionBestGrade";
-    private const string PLAYER_PREFS_FASTEST_WIN_TIME = "MissionFastestWinTime";
+    private const string PLAYER_PREFS_RECORD_SCORE = "MissionRecordScore";
+    private const string PLAYER_PREFS_RECORD_GRADE = "MissionRecordGrade";
+    private const string PLAYER_PREFS_RECORD_PLAY_TIME = "MissionRecordPlayTime";
 
     public class Data
     {
-        public int bestScore;
-        public MissionResult.Grade bestGrade;
-        public float fastestWinTime;
+        public int score;
+        public MissionResult.Grade grade;
+        public float playTime;
 
-        public bool HasBestScore()
+        public bool HasRecord()
         {
-            return bestScore > 0;
-        }
-
-        public bool HasFastestWinTime()
-        {
-            return fastestWinTime > 0f;
-        }
-
-        public bool HasAnyRecord()
-        {
-            return HasBestScore() || HasFastestWinTime();
+            return playTime > 0f;
         }
     }
 
@@ -33,17 +24,17 @@ public static class MissionRecordsSave
     {
         return new Data
         {
-            bestScore = PlayerPrefs.GetInt(PLAYER_PREFS_BEST_SCORE, 0),
-            bestGrade = (MissionResult.Grade)PlayerPrefs.GetInt(PLAYER_PREFS_BEST_GRADE, (int)MissionResult.Grade.D),
-            fastestWinTime = PlayerPrefs.GetFloat(PLAYER_PREFS_FASTEST_WIN_TIME, 0f),
+            score = PlayerPrefs.GetInt(PLAYER_PREFS_RECORD_SCORE, 0),
+            grade = (MissionResult.Grade)PlayerPrefs.GetInt(PLAYER_PREFS_RECORD_GRADE, (int)MissionResult.Grade.D),
+            playTime = PlayerPrefs.GetFloat(PLAYER_PREFS_RECORD_PLAY_TIME, 0f),
         };
     }
 
     public static void Save(Data data)
     {
-        PlayerPrefs.SetInt(PLAYER_PREFS_BEST_SCORE, data.bestScore);
-        PlayerPrefs.SetInt(PLAYER_PREFS_BEST_GRADE, (int)data.bestGrade);
-        PlayerPrefs.SetFloat(PLAYER_PREFS_FASTEST_WIN_TIME, data.fastestWinTime);
+        PlayerPrefs.SetInt(PLAYER_PREFS_RECORD_SCORE, data.score);
+        PlayerPrefs.SetInt(PLAYER_PREFS_RECORD_GRADE, (int)data.grade);
+        PlayerPrefs.SetFloat(PLAYER_PREFS_RECORD_PLAY_TIME, data.playTime);
         PlayerPrefs.Save();
     }
 }

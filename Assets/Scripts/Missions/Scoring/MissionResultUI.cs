@@ -32,7 +32,7 @@ public class MissionResultUI : MonoBehaviour
     private void Start()
     {
         MissionStats.Instance.OnMissionEvaluated += MissionStats_OnMissionEvaluated;
-        MissionRecords.Instance.OnRecordsUpdated += MissionRecords_OnRecordsUpdated;
+        MissionRecords.Instance.OnRecordEvaluated += MissionRecords_OnRecordEvaluated;
 
         newRecordGameObject.SetActive(false);
         Hide();
@@ -46,7 +46,7 @@ public class MissionResultUI : MonoBehaviour
         }
         if (MissionRecords.Instance != null)
         {
-            MissionRecords.Instance.OnRecordsUpdated -= MissionRecords_OnRecordsUpdated;
+            MissionRecords.Instance.OnRecordEvaluated -= MissionRecords_OnRecordEvaluated;
         }
     }
 
@@ -56,31 +56,18 @@ public class MissionResultUI : MonoBehaviour
         Show();
     }
 
-    private void MissionRecords_OnRecordsUpdated(object sender, MissionRecords.OnRecordsUpdatedEventArgs e)
+    private void MissionRecords_OnRecordEvaluated(object sender, MissionRecords.OnRecordEvaluatedEventArgs e)
     {
-        UpdateRecordVisual();
-        newRecordGameObject.SetActive(e.isNewBestScore || e.isNewFastestWin);
+        UpdateRecordVisual(e.previousRecord);
+        newRecordGameObject.SetActive(e.isNewRecord);
     }
 
-    private void UpdateRecordVisual()
+    private void UpdateRecordVisual(MissionRecordsSave.Data previousRecord)
     {
-        MissionRecords missionRecords = MissionRecords.Instance;
-        if (!missionRecords.HasBestScore() && !missionRecords.HasFastestWinTime())
-        {
-            recordText.text = "Chưa có kỷ lục";
-            return;
-        }
+        recordText.gameObject.SetActive(previousRecord.HasRecord());
+        if (!previousRecord.HasRecord()) return;
 
-        string record = "Kỷ lục";
-        if (missionRecords.HasBestScore())
-        {
-            record += "  " + missionRecords.GetBestScore() + " (" + missionRecords.GetBestGrade() + ")";
-        }
-        if (missionRecords.HasFastestWinTime())
-        {
-            record += "  ·  " + FormatTime(missionRecords.GetFastestWinTime());
-        }
-        recordText.text = record;
+        recordText.text = "Kỷ lục cũ  " + previousRecord.score + " (" + previousRecord.grade + ")  ·  " + FormatTime(previousRecord.playTime);
     }
 
     private void UpdateVisual(MissionResult missionResult)
