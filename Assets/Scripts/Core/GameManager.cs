@@ -85,7 +85,9 @@ public class GameManager : MonoBehaviour
         // Trost (or spawn combat waves) merely because it reuses ODMController.
         if (FindAnyObjectByType<Chapter0Training>() != null) return;
         if (FindAnyObjectByType<ODMController>() == null) return;
-        new GameObject("GameManager").AddComponent<GameManager>();
+        var go = new GameObject("GameManager");
+        go.AddComponent<GameManager>();
+        go.AddComponent<MissionStats>(); // tạo trước Start của scene để UI đăng ký sự kiện được
     }
 
     void Start()
@@ -110,7 +112,6 @@ public class GameManager : MonoBehaviour
             Debug.LogError("[GameManager] Player thiếu PlayerCombat/TimeFocus/TitanForm/Health. Dùng prefab Assets/Prefabs/Player.", odm);
         playerHealth.Init(playerMaxHealth);
         playerHealth.Died += OnPlayerDied;
-        gameObject.AddComponent<MissionStats>();
 
         Titan.Killed += OnTitanKilled;
         PlayerCombat.Feedback += Say;

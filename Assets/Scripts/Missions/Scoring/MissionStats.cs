@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Đếm số liệu một lượt chơi và chấm điểm khi trận kết thúc.
-// GameManager gắn component này lúc Start; chỉ đếm khi đang ở trạng thái Playing.
+// Được tạo cùng GameManager (GameManager.AutoCreate); chỉ đếm khi đang ở trạng thái Playing.
 public class MissionStats : MonoBehaviour
 {
     private const string MISSION_SCORING_RESOURCE_PATH = "Missions/MissionScoring";
