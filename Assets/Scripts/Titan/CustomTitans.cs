@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 // Add-on tuỳ chọn: Titan tự làm. Chế độ Original (mặc định) giữ y hệt game gốc;
 // chế độ Titans thay pool quái thường bằng Roster dưới đây. Boss gọi qua TitanModels.Get nên không đổi.
@@ -6,16 +7,21 @@ public enum EnemyMode { Original, Titans }
 
 public static class CustomTitans
 {
-    const string PrefKey = "aot.enemyMode";
+    // Chế độ của nhiệm vụ đang chơi: chốt lúc tải scene, nên đổi trong Cài đặt giữa trận chỉ có tác dụng từ nhiệm vụ mới.
+    public static EnemyMode Mode { get; private set; }
 
-    public static EnemyMode Mode
+    [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+    static void Boot()
     {
-        get => PlayerPrefs.GetInt(PrefKey, 0) == (int)EnemyMode.Titans ? EnemyMode.Titans : EnemyMode.Original;
-        set
-        {
-            PlayerPrefs.SetInt(PrefKey, (int)value);
-            PlayerPrefs.Save();
-        }
+        SceneManager.sceneLoaded -= Latch;
+        SceneManager.sceneLoaded += Latch;
+    }
+
+    static void Latch(Scene scene, LoadSceneMode load)
+    {
+        if (load == LoadSceneMode.Additive) return;
+        GameSettings.Load();
+        Mode = (EnemyMode)GameSettings.EnemyModeIndex;
     }
 
     public static readonly TitanModelDef[] Roster =

@@ -38,6 +38,8 @@ public static class GameSettings
     public static bool VSync = true;
     public static bool Toon = true;         // đồ họa kiểu hoạt hình (viền nét, mảng sáng tối)
     public static bool ScreenShake = true;  // rung màn hình khi là titan (chạy, tiếp đất)
+    public static int EnemyModeIndex = 0;   // khớp enum EnemyMode: 0 = Original, 1 = Titans (áp dụng khi bắt đầu nhiệm vụ)
+    public static readonly string[] EnemyModeOptions = { "Original", "Titans" };
     public static int FpsLimit = 0;         // 0 = không giới hạn
     public static readonly int[] FpsOptions = { 0, 30, 60, 90, 120, 144, 240 };
 
@@ -115,6 +117,7 @@ public static class GameSettings
         VSync = PlayerPrefs.GetInt(P + "vsync", VSync ? 1 : 0) == 1;
         Toon = PlayerPrefs.GetInt(P + "toon", Toon ? 1 : 0) == 1;
         FpsLimit = PlayerPrefs.GetInt(P + "fps", 0);
+        EnemyModeIndex = Mathf.Clamp(PlayerPrefs.GetInt(P + "enemyMode", 0), 0, EnemyModeOptions.Length - 1);
         ScreenShake = PlayerPrefs.GetInt(P + "screenShake", ScreenShake ? 1 : 0) == 1;
 
         for (int i = 0; i < keys.Length; i++)
@@ -143,6 +146,7 @@ public static class GameSettings
         PlayerPrefs.SetInt(P + "vsync", VSync ? 1 : 0);
         PlayerPrefs.SetInt(P + "toon", Toon ? 1 : 0);
         PlayerPrefs.SetInt(P + "fps", FpsLimit);
+        PlayerPrefs.SetInt(P + "enemyMode", EnemyModeIndex);
         PlayerPrefs.SetInt(P + "screenShake", ScreenShake ? 1 : 0);
 
         for (int i = 0; i < keys.Length; i++) PlayerPrefs.SetInt(P + "k2_" + i, (int)keys[i]);
@@ -218,7 +222,7 @@ public static class GameSettings
                 Commit();
                 break;
             case 2:
-                Fullscreen = true; VSync = true; Toon = true; ScreenShake = true; FpsLimit = 0; ResW = 0; ResH = 0;
+                Fullscreen = true; VSync = true; Toon = true; ScreenShake = true; FpsLimit = 0; ResW = 0; ResH = 0; EnemyModeIndex = 0;
                 Commit(true);
                 break;
             case 3:
