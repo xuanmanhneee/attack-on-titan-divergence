@@ -9,6 +9,12 @@ public class GameManager : MonoBehaviour
 {
     public enum State { Title, Loading, Playing, Paused, Won, Lost }
 
+    public event System.EventHandler<OnGameEndedEventArgs> OnGameEnded;
+    public class OnGameEndedEventArgs : System.EventArgs
+    {
+        public bool won;
+    }
+
     [Header("Đợt titan")]
     public int totalWaves = 3;
     public int firstWaveTitans = 2;
@@ -79,7 +85,10 @@ public class GameManager : MonoBehaviour
         // Trost (or spawn combat waves) merely because it reuses ODMController.
         if (FindAnyObjectByType<Chapter0Training>() != null) return;
         if (FindAnyObjectByType<ODMController>() == null) return;
-        new GameObject("GameManager").AddComponent<GameManager>();
+        var go = new GameObject("GameManager");
+        go.AddComponent<GameManager>();
+        go.AddComponent<MissionStats>(); // tạo trước Start của scene để UI đăng ký sự kiện được
+        go.AddComponent<MissionRecords>();
     }
 
     void Start()
@@ -328,6 +337,7 @@ public class GameManager : MonoBehaviour
         Current = s;
         ApplyState(true);
         menu.ShowResult(s == State.Won, kills, playTime);
+        OnGameEnded?.Invoke(this, new OnGameEndedEventArgs { won = s == State.Won });
     }
 
     void ApplyState(bool stopped)

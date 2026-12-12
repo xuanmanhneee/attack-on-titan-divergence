@@ -22,6 +22,12 @@ public class PlayerCombat : MonoBehaviour
     public float slashCooldown = 0.45f;
 
     public static event Action<string> Feedback;
+    public static event EventHandler<OnAnySlashEventArgs> OnAnySlash;
+    public class OnAnySlashEventArgs : EventArgs
+    {
+        public bool hitTitan;
+        public bool killedByNape;
+    }
 
     // Có gáy titan nào trong tầm và góc chém không (HUD dùng để báo "chém được")
     public bool CanKillNow
@@ -84,6 +90,8 @@ public class PlayerCombat : MonoBehaviour
         if (feel != null) feel.Swing();
 
         Transform cam = odm.cameraTransform;
+        bool hitTitan = false;
+        bool killedByNape = false;
 
         foreach (Titan t in Titan.All.ToArray())
         {
@@ -94,6 +102,8 @@ public class PlayerCombat : MonoBehaviour
             if (toNape.magnitude <= (auto ? autoReach : napeReach) && (auto || Vector3.Angle(cam.forward, toNape) <= slashAngle))
             {
                 // Con titan cuối: giao cho cảnh kết liễu (nó sẽ tự hạ titan đúng nhịp chém)
+                hitTitan = true;
+                killedByNape = true;
                 if (finisher != null && finisher.TryPlay(t))
                 {
                     GameAudio.Play2D(Sfx.SlashHit, 0.6f);
@@ -117,6 +127,7 @@ public class PlayerCombat : MonoBehaviour
                 if (to.magnitude <= bodyReach && Vector3.Angle(cam.forward, to) <= slashAngle)
                 {
                     t.Damage(bodyDamage, transform.position);
+                    hitTitan = true;
                     GameAudio.Play2D(Sfx.SlashHit, 0.5f, 0.85f);
                     if (feel != null) feel.BodyHit(p);
                     break;
@@ -124,6 +135,11 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
+        OnAnySlash?.Invoke(this, new OnAnySlashEventArgs
+        {
+            hitTitan = hitTitan,
+            killedByNape = killedByNape
+        });
     }
 
 }
