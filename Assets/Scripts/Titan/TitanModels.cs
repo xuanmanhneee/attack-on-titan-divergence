@@ -86,12 +86,13 @@ public static class TitanModels
     // spawnWeight <= 0: model đặc biệt, không bao giờ được chọn ngẫu nhiên.
     public static TitanModelDef PickRandom()
     {
+        var pool = CustomTitans.SpawnPool(All);
         int total = 0;
-        foreach (var d in All) if (d.spawnWeight > 0 && IsAvailable(d)) total += d.spawnWeight;
+        foreach (var d in pool) if (d.spawnWeight > 0 && IsAvailable(d)) total += d.spawnWeight;
         if (total == 0) return null;
 
         int r = Random.Range(0, total);
-        foreach (var d in All)
+        foreach (var d in pool)
         {
             if (d.spawnWeight <= 0 || !IsAvailable(d)) continue;
             r -= d.spawnWeight;
