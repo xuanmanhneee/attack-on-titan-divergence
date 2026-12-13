@@ -20,6 +20,7 @@ public class TitanModelDef
     public float healthMultiplier = 1f;
     public float heightMultiplier = 1f;
     public int spawnWeight = 1;
+    public string motionPath;          // thư mục clip Humanoid cho TitanMotion; trống = hoạt ảnh cũ
 
     // Dạng titan của người chơi (TitanForm): vị trí mắt so với xương Head, tính theo đơn vị model chưa scale
     // (+Y lên, +Z trước mặt). Các renderer có tên chứa chuỗi trong hideInFirstPerson chỉ đổ bóng,
@@ -74,6 +75,32 @@ public static class TitanModels
             if (!ok) Debug.LogWarning("[Titan] Không tải được model '" + d.modelPath + "' (kiểm tra Assets/Resources).");
         }
         return ok;
+    }
+
+    // Làm nóng cache Resources. Get vẫn xử lý model thiếu như cũ.
+    public static void Preload(string name)
+    {
+        foreach (var d in All)
+            if (d.name == name && !string.IsNullOrEmpty(d.modelPath))
+            {
+                var request = Resources.LoadAsync<GameObject>(d.modelPath);
+                request.completed += WarmTextures;
+                return;
+            }
+    }
+
+    static void WarmTextures(AsyncOperation operation)
+    {
+        var prefab = ((ResourceRequest)operation).asset as GameObject;
+        if (prefab == null) return;
+        // Unity có thể trì hoãn đọc texture tới lần ApplyMaterials đầu tiên.
+        foreach (var renderer in prefab.GetComponentsInChildren<Renderer>(true))
+        foreach (var material in renderer.sharedMaterials)
+        {
+            if (material == null) continue;
+            _ = material.mainTexture;
+            if (material.HasProperty("_BumpMap")) _ = material.GetTexture("_BumpMap");
+        }
     }
 
     public static TitanModelDef Get(string name)

@@ -20,6 +20,7 @@ public class TrostMission : MonoBehaviour
     [Header("Số lượng và thời gian")]
     public int clearTitans = 6;
     public int reinforceTitans = 6;
+    const string ReinforcementBoss = "MeshyGluttonousTitan";
     public float phaseDelay = 4f;
     public float minSpawnDistance = 90f;
 
@@ -77,6 +78,9 @@ public class TrostMission : MonoBehaviour
         SubscribeTitanEvents();
         CreateRock();
         SpawnClearWave();
+        // Pool Basic không nạp boss ở wave đầu. Đọc trước prefab trong màn chờ.
+        if (CustomTitans.Mode == EnemyMode.Titans && reinforceTitans > 0)
+            TitanModels.Preload(ReinforcementBoss);
         gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
     }
 
@@ -159,7 +163,7 @@ public class TrostMission : MonoBehaviour
 
     void SpawnReinforcements()
     {
-        var abnormal = TitanModels.Get("MeshyGluttonousTitan");
+        var abnormal = TitanModels.Get(ReinforcementBoss);
         for (int i = 0; i < reinforceTitans; i++)
         {
             bool boss = (i == 0 && abnormal != null);

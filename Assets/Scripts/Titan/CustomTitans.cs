@@ -37,6 +37,7 @@ public static class CustomTitans
             healthMultiplier = 1f,
             heightMultiplier = 1f,
             spawnWeight = 1,
+            motionPath = "Titans/Custom/Motion", // dùng chung được cho Heavy, Abnormal
         },
     };
 

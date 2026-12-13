@@ -94,6 +94,7 @@ public class Titan : MonoBehaviour
     internal Transform sway;           // pivot để lắc nhẹ khi dùng model thật chưa có animation
     internal TitanClipPlayer clips;    // animation (clip) nếu có
     internal TitanProceduralAnim proc; // animation bằng code cho rig Humanoid nếu không có clip
+    internal TitanMotion motion;       // clip Humanoid riêng của Titan add-on (nếu có thì không dùng clips/proc)
     internal TitanFootGrounder feet;   // giữ chân chạm đất (rig Humanoid)
     float bornTime;
     bool logged;
@@ -115,6 +116,11 @@ public class Titan : MonoBehaviour
         // player's 9 m/s ground sprint.
         t.runSpeed = UnityEngine.Random.Range(15f, 20f);
         TitanBuilder.Build(t);
+        if (t.motion != null)
+        {
+            t.ready = new float[odds.Length];
+            t.motion.Posed += t.CheckStrike;
+        }
         root.transform.rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f); // xoay sau khi dựng để tính bounds đúng
         root.transform.localScale = Vector3.one * t.k;
 
@@ -190,6 +196,11 @@ public class Titan : MonoBehaviour
         if (IsDead || target == null) return;
         float dt = Time.deltaTime;
         moving = false;
+        if (motion != null && dt <= 0f)
+        {
+            AnimateLegs(0f); // xoá Stepped, không chọn đòn hay dùng RNG khi pause
+            return;
+        }
 
         LogSpawnDiagnostics();
 
@@ -249,11 +260,19 @@ public class Titan : MonoBehaviour
     void UpdateChase(float dist, bool inArmHeight, float dt)
     {
         bool sees = CanSense(dist);
+        if (motion != null && sees && dist < 11f * k) sees = ClearApproach(target.position);
+        seesTarget = sees;
         if (sees) { lostSightTimer = 0f; lastKnownPos = target.position; }
         else if (lureTimer > 0f) lureTimer -= dt; // đang chạy tới chỗ tiếng động, chưa tính mất dấu
         else lostSightTimer += dt;
         if (dist > loseRange || lostSightTimer > loseSightTime) { state = State.Wander; wanderTimer = 0f; return; }
-        if (sees && dist <= AttackReach && inArmHeight)
+        if (motion != null)
+        {
+            if (sees && inArmHeight && TryStartAttack(dist)) return;
+            // Trong tầm nhưng đang hồi hoặc chưa quay kịp: lấy khoảng trống thay vì chạy lố.
+            if (sees && inArmHeight && dist < AttackReach) { FindOpening(dist, dt); return; }
+        }
+        else if (sees && dist <= AttackReach && inArmHeight)
         {
             state = State.Windup;
             stateTimer = windupTime;
@@ -266,6 +285,7 @@ public class Titan : MonoBehaviour
 
     void UpdateWindup(float dt)
     {
+        if (motion != null) { UpdateAttack(dt); return; }
         FaceTarget(dt);
         stateTimer -= dt;
         SetArms(Mathf.Lerp(0f, -150f, 1f - Mathf.Clamp01(stateTimer / windupTime)));
@@ -279,17 +299,254 @@ public class Titan : MonoBehaviour
 
     void UpdateRecover(float dt)
     {
+        if (motion != null) { UpdateAttack(dt); return; }
         stateTimer -= dt;
         SetArms(Mathf.Lerp(0f, 30f, Mathf.Clamp01(stateTimer / recoverTime)));
         if (stateTimer <= 0f) state = State.Chase;
     }
 
+    // ================= BỐN ĐÒN CỦA TITAN ADD-ON (có TitanMotion) =================
+    TitanAttack attack;
+    TitanAttack? lastAttack, previousAttack;
+    float[] ready;
+    float windupLen = 1f, recoverLen = 1f, lungeLeft, lungeTotal;
+    Vector3 lungeDir, lastBody;
+    float lastProgress;
+    bool seesTarget, committed, struck, burst, lungeBlocked;
+    bool? rush;
+    static readonly float[] odds = new float[4];
+
+    float AttackProgress => state == State.Windup ? 1f - Mathf.Clamp01(stateTimer / windupLen)
+                          : state == State.Recover ? 2f - Mathf.Clamp01(stateTimer / recoverLen) : -1f;
+
+    // Có thể nghe qua tường ở cự ly gần. Chỉ nhắm và đánh khi có đường tới người chơi.
+    bool Blocked(Vector3 from, Vector3 to) =>
+        ObstacleMask != 0 && Physics.Linecast(from, to, ObstacleMask, QueryTriggerInteraction.Ignore);
+
+    bool ClearApproach(Vector3 at) => !Blocked(transform.position + Vector3.up * k, at);
+
+    // Dãn khoảng cách khi bị áp sát để có chỗ vung tay. Vẫn dùng cast và giới hạn sân của AI.
+    void FindOpening(float dist, float dt)
+    {
+        FaceTarget(dt);
+        float space = target.position.y - transform.position.y >= 2.5f * k ? 3.6f : 2.6f;
+        if (dist >= space * k) return;
+        Vector3 away = transform.position - target.position;
+        away.y = 0f;
+        if (away.sqrMagnitude < 0.01f) away = -transform.forward;
+        moving = TryMoveWithoutTunneling(away.normalized * (walkSpeed * dt));
+        ClampToField();
+    }
+
+    bool TryStartAttack(float dist)
+    {
+        float d = dist / k;
+        if (d >= 11f) { rush = null; return false; }
+        float h = (target.position.y - transform.position.y) / k;
+        Vector3 flat = target.position - transform.position; flat.y = 0f;
+        float angle = Vector3.Angle(transform.forward, flat);
+        bool low = h < 2.5f;
+        float now = Time.time;
+
+        // Chỉ quyết định lao hay chạy tiếp một lần mỗi lượt áp sát, không tung lại mỗi frame.
+        if (d > 5.5f) rush ??= UnityEngine.Random.value < 0.42f;
+        else if (d < 4.5f) rush = null;
+
+        bool stomp = low && d < 2.8f && angle < 85f && now >= ready[(int)TitanAttack.Stomp];
+        if (stomp)
+        {
+            // Nhiều Titan cùng vây một mục tiêu không cùng giẫm một nhịp.
+            foreach (var other in All)
+                if (other != null && other != this && other.target == target && other.attack == TitanAttack.Stomp &&
+                    (other.state == State.Windup || other.state == State.Recover))
+                { stomp = false; break; }
+        }
+
+        odds[(int)TitanAttack.Sweep] = d >= 1.5f && d < 4.5f && angle < 70f ? 1f : 0f;
+        // Nếu đã chọn chạy vào, đi hết vùng chỉ có Slam để tránh đổi spam Lunge thành spam Slam.
+        float slamRange = rush == false || lastAttack == TitanAttack.Slam ? 4.5f : 5.2f;
+        odds[(int)TitanAttack.Slam] = low && d >= 2.4f && d < slamRange && angle < 40f ? 1.2f : 0f;
+        odds[(int)TitanAttack.Stomp] = stomp ? 0.85f : 0f;
+        // Trên Basic cao 12 m, bước ngắn chạm tới 6,96 m (h=5,8) nhưng hụt ở 7,2 m.
+        bool canRush = d > 5.5f ? rush == true :
+            !low && h <= 5.8f && d >= 3.2f && d < 4.5f && lastAttack == TitanAttack.Sweep;
+        odds[(int)TitanAttack.Lunge] = canRush && h <= 6f && angle < 25f ? 1f : 0f;
+
+        float sum = 0f;
+        for (int i = 0; i < odds.Length; i++)
+        {
+            if (now < ready[i]) odds[i] = 0f;
+            else if ((TitanAttack)i == previousAttack) odds[i] *= 0.45f;
+            sum += odds[i];
+        }
+        if (lastAttack.HasValue && sum > odds[(int)lastAttack.Value])
+        {
+            sum -= odds[(int)lastAttack.Value];
+            odds[(int)lastAttack.Value] = 0f;
+        }
+        if (sum <= 0f) return false;
+        float roll = UnityEngine.Random.value * sum;
+        for (int i = 0; i < odds.Length; i++)
+        {
+            if (odds[i] <= 0f || (roll -= odds[i]) > 0f) continue;
+            StartAttack((TitanAttack)i);
+            return true;
+        }
+        return false;
+    }
+
+    void StartAttack(TitanAttack a)
+    {
+        previousAttack = lastAttack;
+        lastAttack = attack = a;
+        rush = null;
+        var m = TitanMotion.Get(a);
+        windupLen = windupTime * m.windup;
+        recoverLen = recoverTime * m.recover;
+        ready[(int)a] = Time.time + m.cooldown;
+        committed = struck = burst = lungeBlocked = false;
+        lastProgress = 0f;
+        lungeLeft = lungeTotal = 0f;
+        state = State.Windup;
+        stateTimer = windupLen;
+    }
+
+    void UpdateAttack(float dt)
+    {
+        stateTimer -= dt;
+        if (stateTimer <= 0f)
+        {
+            if (state == State.Windup) { state = State.Recover; stateTimer = recoverLen; }
+            else { state = State.Chase; return; }
+        }
+
+        float a = AttackProgress;
+        // Chỉ xoay theo trong lúc lấy đà; qua mốc 0,6 thì khoá hướng để né sang bên được.
+        if (a < 0.6f)
+        {
+            Vector3 flat = target.position - transform.position; flat.y = 0f;
+            seesTarget = CanSense(flat.magnitude) && ClearApproach(target.position);
+            if (seesTarget) lastKnownPos = target.position;
+            FacePoint(lastKnownPos, dt);
+        }
+        else if (!committed)
+        {
+            committed = true;
+            seesTarget = false; // cố định cả độ cao ngắm, không theo người vừa né
+            if (attack == TitanAttack.Slam || attack == TitanAttack.Stomp)
+                GameAudio.Play(Sfx.Footstep, transform.position, 0.55f, 0.85f);
+            if (attack == TitanAttack.Lunge)
+            {
+                Vector3 to = lastKnownPos - transform.position; to.y = 0f;
+                lungeDir = transform.forward;
+                lungeTotal = lungeLeft = Mathf.Clamp(to.magnitude - 1.8f * k, 0f, 9.5f * k);
+            }
+        }
+
+        if (lungeLeft > 0f && a >= 0.72f)
+        {
+            float u = Mathf.Clamp01((a - 0.72f) / 0.3f);
+            float left = lungeTotal * (1f - u * u * (3f - 2f * u));
+            float step = lungeLeft - left;
+            lungeLeft = left;
+            if (TryMoveWithoutTunneling(lungeDir * step, true)) ClampToField();
+        }
+    }
+
+    // Dùng cùng thời điểm cho kiểm tra chạm, trừ máu và phản hồi. Quét cả chuyển động của mục tiêu.
+    void CheckStrike()
+    {
+        float a = AttackProgress;
+        if (a < 0f || lungeBlocked || !isActiveAndEnabled || target == null || Time.deltaTime <= 0f) return;
+        var m = TitanMotion.Get(attack);
+        var controller = target.GetComponent<CharacterController>();
+        Bounds body = controller != null && controller.enabled ? controller.bounds :
+            new Bounds(target.position + Vector3.up, new Vector3(0.8f, 1.8f, 0.8f));
+        float radius = body.extents.x;
+        float half = Mathf.Max(0f, body.extents.y - radius);
+        Vector3 travel = lastProgress > 0f ? body.center - lastBody : Vector3.zero;
+        float before = lastProgress;
+        lastBody = body.center;
+        lastProgress = a;
+
+        if (before < m.strike && a >= m.strike && m.shock == 0f)
+            GameAudio.Play(Sfx.Slash, motion.ImpactPoint(attack), 0.48f, 0.68f);
+
+        if (!struck && a >= m.from && before <= m.to && a > before)
+        {
+            float begin = Mathf.InverseLerp(before, a, m.from);
+            float end = Mathf.InverseLerp(before, a, m.to);
+            if (motion.Touches(attack, body.center, half, travel, begin, end, m.radius * k + radius, out Vector3 contact)
+                && ClearApproach(body.center) && !Blocked(contact, body.center))
+            {
+                HurtTarget();
+                if (m.shock == 0f && !burst)
+                {
+                    burst = true;
+                    ImpactEffects(m, contact, false);
+                }
+            }
+        }
+
+        if (burst) return;
+        // Vung hụt không tạo chấn động. Va tường khi lao được xử lý tại điểm cast.
+        if (m.shock == 0f || a < 1f) return;
+        burst = true;
+        Vector3 ground = motion.ImpactPoint(attack);
+        ground.y = GroundSampler != null ? GroundSampler(ground) : transform.position.y;
+        Vector3 lift = Vector3.up * (0.2f * k);
+        Vector3 origin = transform.position + lift;
+        if (Physics.Linecast(origin, ground + lift, out var wall, ObstacleMask, QueryTriggerInteraction.Ignore))
+            ground = wall.point + wall.normal * 0.05f - lift;
+        Vector3 away = body.center - ground; away.y = 0f;
+        if (!struck && Mathf.Abs(body.min.y - ground.y) < 1.2f * k && away.magnitude < m.shock * k + radius &&
+            !Blocked(ground + lift, body.center + Vector3.down * half) && ClearApproach(body.center))
+            HurtTarget();
+        ImpactEffects(m, ground, true);
+    }
+
+    void HurtTarget()
+    {
+        var h = target.GetComponent<Health>();
+        if (h == null) return;
+        struck = true;
+        h.TakeDamage(attackDamage);
+    }
+
+    void ImpactEffects(TitanMotion.Move m, Vector3 point, bool ground)
+    {
+        float size = Mathf.Clamp(Height / 12f, 0.6f, 1.3f);
+        GameAudio.Play(Sfx.TitanSmash, point, size, ground ? 0.88f : 0.96f);
+        if (ground)
+        {
+            GameAudio.Play(Sfx.Thud, point, size, attack == TitanAttack.Stomp ? 0.82f : 0.92f);
+            GameVfx.Dust(point, m.shock * k);
+        }
+        var feel = target.GetComponent<SlashFeel>();
+        float near = Mathf.Clamp01(1f - Vector3.Distance(target.position, point) / (18f * k));
+        if (feel == null || near <= 0f || Blocked(point + Vector3.up * 0.1f, target.position)) return;
+        var odm = target.GetComponent<ODMController>();
+        float strength = m.shake * near * (struck ? 1f : 0.6f);
+        if (odm != null && (odm.ActiveHookCount > 0 || odm.Speed > 12f)) strength *= 0.35f;
+        feel.Rumble(strength);
+    }
+
     void UpdateFootsteps(float dt)
     {
+        if (motion != null)
+        {
+            if (motion.Stepped) PlayFootstep();
+            return;
+        }
         if (!moving) return;
         stepTimer -= dt * (state == State.Chase ? 1.8f : 1f);
         if (stepTimer > 0f) return;
         stepTimer = 0.9f;
+        PlayFootstep();
+    }
+
+    void PlayFootstep()
+    {
         if (Camera.main != null && (Camera.main.transform.position - transform.position).sqrMagnitude < 150f * 150f)
             GameAudio.Play(Sfx.Footstep, transform.position, Mathf.Clamp(Height / 14f, 0.4f, 1.2f), Mathf.Clamp(14f / Height, 0.7f, 1.4f));
     }
@@ -380,7 +637,7 @@ public class Titan : MonoBehaviour
         }
     }
 
-    bool TryMoveWithoutTunneling(Vector3 displacement)
+    bool TryMoveWithoutTunneling(Vector3 displacement, bool lunging = false)
     {
         if (displacement.sqrMagnitude < 0.000001f) return false;
         if (ObstacleMask == 0)
@@ -406,6 +663,19 @@ public class Titan : MonoBehaviour
         float safeDistance = Mathf.Max(0f, hit.distance - skin);
         if (safeDistance > 0f) transform.position += direction * safeDistance;
 
+        if (lunging)
+        {
+            // Va vào mặt trước của tường, dừng luôn đà lao thay vì trượt vòng qua góc.
+            lungeLeft = 0f;
+            lungeBlocked = true;
+            if (!burst)
+            {
+                burst = true;
+                ImpactEffects(TitanMotion.Get(attack), hit.point + hit.normal * skin, false);
+            }
+            return safeDistance > 0f;
+        }
+
         Vector3 remaining = displacement - direction * safeDistance;
         Vector3 slide = Vector3.ProjectOnPlane(remaining, hit.normal);
         slide.y = 0f;
@@ -424,9 +694,11 @@ public class Titan : MonoBehaviour
         return true;
     }
 
-    void FaceTarget(float dt)
+    void FaceTarget(float dt) => FacePoint(target.position, dt);
+
+    void FacePoint(Vector3 point, float dt)
     {
-        Vector3 dir = target.position - transform.position;
+        Vector3 dir = point - transform.position;
         dir.y = 0f;
         if (dir.sqrMagnitude < 0.01f) return;
         Quaternion want = Quaternion.LookRotation(dir.normalized, Vector3.up);
@@ -460,10 +732,18 @@ public class Titan : MonoBehaviour
     // ================= HOẠT ẢNH ĐƠN GIẢN =================
     void AnimateLegs(float dt)
     {
-        if (moving)
+        if (moving && motion == null)
         {
             float speed = state == State.Chase ? runSpeed : walkSpeed;
             walkPhase += speed * dt * 0.9f / Mathf.Max(0.3f, k);
+        }
+
+        if (motion != null)
+        {
+            // mất dấu thì đầu nhìn về chỗ thấy lần cuối, không nhìn xuyên vật cản
+            Vector3? watch = IsChasing ? (seesTarget ? target.position : lastKnownPos) : (Vector3?)null;
+            motion.Drive(dt, AttackProgress, attack, watch);
+            return;
         }
 
         if (proc != null)
@@ -524,6 +804,7 @@ public class Titan : MonoBehaviour
     {
         state = State.Dead;
         if (clips != null) clips.Stop();
+        if (motion != null) motion.Release();
         All.Remove(this);
         Killed?.Invoke(this);
         GameAudio.Play(Sfx.Kill, transform.position + Vector3.up * Height * 0.8f, 1f);
@@ -546,6 +827,7 @@ public class Titan : MonoBehaviour
             transform.rotation = Quaternion.Slerp(start, end, e * e);
             yield return null;
         }
+        if (motion != null) motion.FreezePose();
         GameAudio.Play(Sfx.Thud, transform.position, Mathf.Clamp(Height / 12f, 0.6f, 1.3f));
         // đã ngã xuống nên thân nằm dọc theo transform.up: đặt vòng bụi ở giữa thân, sát đất
         Vector3 middle = transform.position + transform.up * (Height * 0.5f);

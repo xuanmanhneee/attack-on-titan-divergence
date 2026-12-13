@@ -16,6 +16,11 @@ public class TitanFootGrounder : MonoBehaviour
 
     public float Shift => current;
 
+    // 0..1: đang chạy hoặc bật nhảy (TitanMotion đặt). Khi đó giữ mức nền thấp nhất đã thấy,
+    // không kéo bàn chân đang bay xuống đất, nếu không nhịp nhấp nhô của clip bị triệt mất.
+    public float Airborne { get; set; }
+    float floor;
+
     public static TitanFootGrounder TryCreate(GameObject model, Transform root, Transform visual)
     {
         var animator = model.GetComponentInChildren<Animator>();
@@ -58,7 +63,8 @@ public class TitanFootGrounder : MonoBehaviour
         if (lowest == float.MaxValue) return;
 
         float raw = lowest - current;                       // độ cao xương chân nếu Visual chưa bị dịch
-        float want = Mathf.Clamp(sole - raw, -MaxShift, MaxShift);
+        floor = Airborne > 0.5f ? Mathf.Min(floor, raw) : raw;
+        float want = Mathf.Clamp(sole - Mathf.Lerp(raw, floor, Airborne), -MaxShift, MaxShift);
         float t = 1f - Mathf.Exp(-10f * Time.deltaTime);
         current = Mathf.Lerp(current, want, t);
 
