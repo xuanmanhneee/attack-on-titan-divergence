@@ -161,7 +161,7 @@ public class NapeFinisher : MonoBehaviour
     float SkinDepthBehindNape()
     {
         // Titan add-on: gáy bám xương cổ và nằm sẵn trên mặt da; thân khom làm khung bao lố ra sau lưng
-        if (target.motion != null) return titanHeight * 0.08f;
+        if (target.motion != null) return titanHeight * target.def.style.finisherDepth;
         float depth = 0f;
         foreach (var r in target.GetComponentsInChildren<Renderer>())
         {

@@ -33,8 +33,12 @@ public sealed class ThirdPersonObservationCamera : MonoBehaviour
     bool thirdPersonActive;
     Vector3 smoothedFocus;
     bool chasePoseReady;
+    readonly CameraShake impact = new CameraShake { Decay = 3.2f };
+    Quaternion unshaken;
+    bool shaking;
 
     public bool IsThirdPersonActive => thirdPersonActive;
+    public void Rumble(float amount) => impact.Add(amount);
 
     void Awake()
     {
@@ -136,6 +140,8 @@ public sealed class ThirdPersonObservationCamera : MonoBehaviour
             && groundHit.normal.y >= groundNormalY)
             desired.y = Mathf.Max(desired.y, groundHit.point.y + groundClearance);
 
+        // Trả góc trước khi làm mượt để rung không tích luỹ vào camera theo sau.
+        if (shaking) observationCamera.transform.rotation = unshaken;
         observationCamera.transform.position = Vector3.Lerp(
             observationCamera.transform.position, desired, blend);
         float rotationBlend = 1f - Mathf.Exp(-rotationSharpness * Time.unscaledDeltaTime);
@@ -145,6 +151,14 @@ public sealed class ThirdPersonObservationCamera : MonoBehaviour
             rotationBlend);
         if (firstPersonCamera != null)
             observationCamera.fieldOfView = firstPersonCamera.fieldOfView;
+        impact.Update(Time.unscaledDeltaTime);
+        shaking = GameSettings.ScreenShake && Time.timeScale > 0f &&
+                  (Mathf.Abs(impact.Pitch) >= 0.02f || Mathf.Abs(impact.Roll) >= 0.02f);
+        if (shaking)
+        {
+            unshaken = observationCamera.transform.rotation;
+            observationCamera.transform.rotation = unshaken * Quaternion.Euler(impact.Pitch, 0f, impact.Roll);
+        }
     }
 
     void BuildObservationCamera()
@@ -179,6 +193,8 @@ public sealed class ThirdPersonObservationCamera : MonoBehaviour
             return;
 
         thirdPersonActive = active;
+        shaking = false;
+        impact.Reset();
         if (active)
         {
             if (characterVisual == null)

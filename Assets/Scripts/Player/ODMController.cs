@@ -163,6 +163,14 @@ public class ODMController : MonoBehaviour
     public int ActiveHookCount => (hookLeft.active ? 1 : 0) + (hookRight.active ? 1 : 0);
     public bool LeftHookActive => hookLeft.active;
     public bool RightHookActive => hookRight.active;
+    internal bool TryGetAnchorOn(Transform body, out Vector3 point)
+    {
+        bool left = hookLeft.active && hookLeft.anchorTransform && hookLeft.anchorTransform.IsChildOf(body);
+        bool right = hookRight.active && hookRight.anchorTransform && hookRight.anchorTransform.IsChildOf(body);
+        point = left && right ? (hookLeft.anchorPoint + hookRight.anchorPoint) * 0.5f
+                              : left ? hookLeft.anchorPoint : right ? hookRight.anchorPoint : Vector3.zero;
+        return left || right;
+    }
     public void RefillGas(float amount) { gas = Mathf.Min(maxGas, gas + amount); }
 
     // TitanForm tạm "đóng băng" bộ cơ động: không nhìn, không di chuyển, không móc.

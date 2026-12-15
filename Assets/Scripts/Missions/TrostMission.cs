@@ -78,9 +78,12 @@ public class TrostMission : MonoBehaviour
         SubscribeTitanEvents();
         CreateRock();
         SpawnClearWave();
-        // Pool Basic không nạp boss ở wave đầu. Đọc trước prefab trong màn chờ.
-        if (CustomTitans.Mode == EnemyMode.Titans && reinforceTitans > 0)
-            TitanModels.Preload(ReinforcementBoss);
+        // Pool add-on không nạp boss ở wave đầu. Đọc trước prefab (boss và các Titan add-on) trong màn chờ.
+        if (CustomTitans.Mode == EnemyMode.Titans)
+        {
+            foreach (var def in CustomTitans.Roster) TitanModels.Preload(def);
+            if (reinforceTitans > 0) TitanModels.Preload(ReinforcementBoss);
+        }
         gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
     }
 

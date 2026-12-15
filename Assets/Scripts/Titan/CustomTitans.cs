@@ -36,8 +36,38 @@ public static class CustomTitans
             napeBack = 1f,
             healthMultiplier = 1f,
             heightMultiplier = 1f,
-            spawnWeight = 1,
+            spawnWeight = 3,
             motionPath = "Titans/Custom/Motion", // dùng chung được cho Heavy, Abnormal
+        },
+        new TitanModelDef
+        {
+            name = "HeavyTitan",
+            modelPath = "Titans/Custom/Heavy/HeavyTitanRig",
+            napeHeight = 0.885f,
+            napeBack = 1.15f,
+            healthMultiplier = 1.35f,
+            spawnWeight = 1,
+            motionPath = "Titans/Custom/Motion",
+            style = new TitanStyle
+            {
+                heavy = true, height = 15f,
+                runMin = 10.5f, runMax = 12f, // vẫn hơn chạy bộ của người (9 m/s)
+                walkSpeed = 1.4f, turnSpeed = 70f, acceleration = 6f,
+                // C: ở chiều cao 15 m, một chu kỳ hai bước đi 8,4 m hoặc đuổi 15,6 m.
+                walkStride = 5.6f, runStride = 10.4f, runCap = 0.2f,
+                hunch = 0f, idleSpeed = 0.35f, blendIn = 0.25f,
+                lunge = false,
+                upright = 14f,
+                finisherDepth = 0.16f,
+                windup = 1.3f, recover = 1.05f, cooldown = 1.1f,
+                moveRadius = 1.3f,
+                stepShake = 0.32f,
+                pelvis = new TitanCapsule(new Vector3(0f, 0.05f, 0.85f), 2.1f, 0.95f),
+                chest = new TitanCapsule(new Vector3(0f, 0.15f, 0.37f), 2.8f, 1.3f),
+                shoulders = new TitanCapsule(new Vector3(0f, 0.25f, 0.52f), 2.6f, 1.2f),
+                head = new TitanCapsule(new Vector3(0f, 0.42f, 0f), 1.6f, 0.68f),
+                thighHeight = 2.2f, thighRadius = 0.5f, shinHeight = 2.45f, shinRadius = 0.33f,
+            },
         },
     };
 

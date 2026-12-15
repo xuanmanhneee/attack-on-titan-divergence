@@ -377,6 +377,7 @@ public class GameHud : MonoBehaviour
                 Vector2 p; float z;
                 if (!ToCanvas(t.Nape.position, out p, out z) || z > 140f) continue;
                 bool inRange = Vector3.Distance(cam.transform.position, t.Nape.position) <= combat.napeReach;
+                if (inRange && combat.NapeBlocked(t, out _)) continue;
                 var it = napes.Next();
                 float size = inRange ? 80f : 44f;
                 it.rt.sizeDelta = new Vector2(size, size);

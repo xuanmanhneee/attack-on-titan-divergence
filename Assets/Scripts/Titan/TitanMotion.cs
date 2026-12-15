@@ -1,9 +1,10 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;
 
-public enum TitanAttack { Sweep, Slam, Stomp, Lunge }
+public enum TitanAttack { Sweep, Slam, Stomp, Lunge, DoubleGrab, HeavyBackhand, OverheadSmash, DoubleFistSlam }
 
 // Hoạt ảnh bằng clip Humanoid cho Titan của add-on (TitanModelDef.motionPath), thay TitanProceduralAnim.
 // Lo phần nhìn và hình học của đòn đánh (tay/chân đang ở đâu); AI, chọn đòn và sát thương do Titan quyết định.
@@ -20,6 +21,7 @@ public class TitanMotion : MonoBehaviour
         public float windup, recover;  // nhân với Titan.windupTime / recoverTime
         public float cooldown;        // giây kể từ khi bắt đầu đòn
         public float from, to;         // khoảng tiến độ tay/chân gây sát thương
+        public float damage;          // Heavy dùng sát thương riêng, Basic vẫn dùng Titan.attackDamage
         public float radius;           // độ dày vùng trúng quanh tay/chân
         public float shock;            // > 0: sóng chấn sát đất quanh điểm chạm tại tiến độ 1
         public float shake;            // rung camera người chơi khi ra đòn
@@ -47,28 +49,75 @@ public class TitanMotion : MonoBehaviour
         new Move { windup = 1.15f, recover = 1.15f, cooldown = 9f, from = 0.94f, to = 1.08f, radius = 1.2f, shake = 0.4f,
                    clip = (int)Clip.Claw, peak = 0.50f, hit = 0.645f, hold = 0.69f, back = -4f, forward = 18f,
                    strike = 0.7f, coil = 1.0f, drop = -0.3f, rear = 0.7f, drive = 0.5f },
+        // R3-D: frame đầu tiếp xúc, impact, cuối tiếp xúc (24 fps, frame 1 = 0 s).
+        // Damage, cooldown cơ sở (nhân style.cooldown lúc đọc), độ rung.
+        HeavyMove(25, 25, 27, 48f, 5f, 0.55f),
+        HeavyMove(25, 27, 31, 38f, 3.5f, 0.68f),
+        HeavyMove(25, 27, 30, 50f, 5f, 0.82f),
+        HeavyMove(29, 29, 33, 60f, 4f, 1.0f),
     };
 
-    public static Move Get(TitanAttack a) => Moves[(int)a];
+    // Cửa sổ Heavy tính bằng giây của clip gốc; Basic dùng tiến độ Windup/Recover.
+    static Move HeavyMove(int from, int impact, int to, float damage, float cooldown, float shake) => new Move
+    {
+        hit = (impact - 1) / 24f, from = (from - 1) / 24f, to = (to - 1) / 24f,
+        strike = 1f, radius = 0.4f, damage = damage, cooldown = cooldown, shake = shake
+    };
 
-    // Quãng đường một chu kỳ (2 bước) của từng clip đi/chạy, đo trên Basic Titan.
-    const float WalkStride = 6.8f;
-    const float RunStride = 28.3f;     // Jog_Fwd_Loop
+    // Thông số đòn của loại Titan này.
+    public Move MoveOf(TitanAttack a)
+    {
+        Move m = Moves[(int)a];
+        m.windup *= style.windup;
+        m.recover *= style.recover;
+        m.cooldown *= style.cooldown;
+        return m;
+    }
 
     const float IdleInWalk = 0.3f;     // trộn dáng đứng vào bước đi: bước ngắn, lê chân
-    const float HunchInWalk = 0.6f;
-    const float IdleSpeed = 0.45f;     // thở chậm cho ra khổ người lớn
-    const float AttackBlendIn = 0.18f;
     const float AttackBlendOut = 0.35f;
 
+    TitanStyle style;
+
     const int N = (int)Clip.Count;
-    const int A = 4;
+    const int A = (int)TitanAttack.DoubleGrab; // chỉ bốn đòn Humanoid dùng blend
 
     PlayableGraph graph;
     AnimationMixerPlayable mixer;
     readonly AnimationClipPlayable[] playables = new AnimationClipPlayable[N];
     readonly float[] length = new float[N];
     readonly float[] attackWeight = new float[A];
+    internal const int HeavyCount = (int)TitanAttack.DoubleFistSlam - A + 1;
+    const int IdlePort = N + HeavyCount;
+    const int GuardPort = IdlePort + 1;
+    AnimationClipPlayable guard;
+    public bool CanGuard => guard.IsValid();
+    Animator heavyAnimator;
+    Avatar humanAvatar, genericAvatar;
+    AnimationClipPlayable[] heavyClips;
+    bool playingGeneric;
+    float transitionIdle;
+    public float Duration(TitanAttack attack)
+    {
+        int i = (int)attack - A;
+        return heavyClips != null && i >= 0 && i < heavyClips.Length && heavyClips[i].IsValid()
+            ? heavyClips[i].GetAnimationClip().length : 0f;
+    }
+
+    public float ClipTime(TitanAttack attack, float progress)
+    {
+        float hit = Moves[(int)attack].hit;
+        return progress < 1f ? progress * hit : Mathf.Lerp(hit, Duration(attack), progress - 1f);
+    }
+
+    static readonly HumanBodyBones[] Fingers =
+    {
+        HumanBodyBones.LeftThumbDistal, HumanBodyBones.LeftIndexDistal,
+        HumanBodyBones.LeftMiddleDistal, HumanBodyBones.LeftLittleDistal,
+        HumanBodyBones.RightThumbDistal, HumanBodyBones.RightIndexDistal,
+        HumanBodyBones.RightMiddleDistal, HumanBodyBones.RightLittleDistal
+    };
+    Transform[] fingers;
 
     Transform root, head, spine, hips, chest;
     readonly Transform[] thigh = new Transform[2], shin = new Transform[2], foot = new Transform[2]; // 0 trái, 1 phải
@@ -77,23 +126,29 @@ public class TitanMotion : MonoBehaviour
     Vector3 faceLocal;        // hướng mặt trong hệ của xương đầu
     Vector3 lastPos, lastForward;
     float speed, slowSpeed, runBlend, phase, idleTime, look;
+    float heavyTravel; // trọng số chuyển động gốc của Heavy, về 0 khi đứng hoặc đánh
     float pitch, roll, attackPitch, attackTwist, dip, shift, side, hop, stompLift, stompPlant;
     Vector3? lookPoint;
     bool released;
 
     // Điểm dọc tay/chân ở khung này và khung trước, để vùng trúng không lọt giữa hai khung.
     const int Limbs = 8; // tay trái 3 (khuỷu, cổ tay, đầu ngón), tay phải 3, bàn chân (7), ngực (6)
-    readonly Vector3[] now = new Vector3[Limbs], prev = new Vector3[Limbs];
+    Vector3[] now = new Vector3[Limbs], prev = new Vector3[Limbs];
     bool sampled;
 
     // Vừa có một bàn chân chạm đất trong khung này (Titan phát tiếng bước chân).
     public bool Stepped { get; private set; }
 
+    // Đọc sau IK trong Posed. Dùng chân thấp hơn vì pha tiếp đất của hai clip trộn có thể lệch.
+    public Vector3 PlantedFoot => foot[0] != null && foot[1] != null
+        ? (foot[0].position.y < foot[1].position.y ? foot[0].position : foot[1].position)
+        : root.position;
+
     // Tư thế khung này đã đặt xong: lúc hỏi Touches().
     public event Action Posed;
 
     // Gọi lúc model còn ở tư thế chữ T và root chưa xoay. Thiếu clip hoặc rig thì trả null để dùng hoạt ảnh cũ.
-    public static TitanMotion TryCreate(GameObject model, Transform root, Transform nape, string path)
+    public static TitanMotion TryCreate(GameObject model, Transform root, Transform nape, string path, TitanStyle style)
     {
         if (string.IsNullOrEmpty(path)) return null;
         var animator = model.GetComponentInChildren<Animator>();
@@ -102,6 +157,7 @@ public class TitanMotion : MonoBehaviour
         var clips = new AnimationClip[N];
         for (int i = 0; i < N; i++)
         {
+            if (style.heavy && i > (int)Clip.Jog) break;
             clips[i] = Resources.Load<AnimationClip>(path + "/" + (Clip)i);
             if (clips[i] != null) continue;
             Debug.LogWarning("[Titan] Thiếu clip " + path + "/" + (Clip)i + ", dùng hoạt ảnh cũ.");
@@ -109,6 +165,7 @@ public class TitanMotion : MonoBehaviour
         }
 
         var m = model.AddComponent<TitanMotion>();
+        m.style = style;
         m.Build(animator, root, nape, clips);
         return m;
     }
@@ -147,11 +204,15 @@ public class TitanMotion : MonoBehaviour
         mixer = AnimationMixerPlayable.Create(graph, N);
         for (int i = 0; i < N; i++)
         {
+            if (style.heavy && i > (int)Clip.Jog) break;
             playables[i] = CreateClip(clips[i]);
+            if (style.heavy && (i == (int)Clip.WalkUpright || i == (int)Clip.Jog))
+                playables[i].SetApplyFootIK(false);
             length[i] = clips[i].length;
             graph.Connect(playables[i], 0, mixer, i);
         }
 
+        if (style.heavy) BindHeavy(animator);
         AnimationPlayableOutput.Create(graph, "Anim", animator).SetSourcePlayable(mixer);
 
         idleTime = UnityEngine.Random.value * length[0]; // các con không thở cùng nhịp
@@ -168,8 +229,71 @@ public class TitanMotion : MonoBehaviour
         return p;
     }
 
+    void BindHeavy(Animator animator)
+    {
+        const string path = "Titans/Custom/Heavy/";
+        // Các FBX có cùng 163 xương, dùng chung Avatar Generic và pose chuyển Idle.
+        var avatar = Resources.Load<Avatar>(path + "DoubleGrab");
+        var rest = Resources.Load<AnimationClip>(path + "GrabIdle");
+        fingers = Array.ConvertAll(Fingers, animator.GetBoneTransform);
+        if (!avatar || !avatar.isValid || avatar.isHuman || !rest || Array.Exists(fingers, bone => bone == null))
+        {
+            Debug.LogError("[Heavy] Thiếu Avatar Generic, GrabIdle hoặc xương ngón tay.");
+            return;
+        }
+        Array.Resize(ref now, Limbs + fingers.Length);
+        Array.Resize(ref prev, now.Length);
+        guardBody = Array.Find(animator.GetComponentsInChildren<SkinnedMeshRenderer>(),
+            renderer => renderer.name == "HeavyTitan_Body");
+        heavyAnimator = animator;
+        humanAvatar = animator.avatar;
+        genericAvatar = avatar;
+        heavyClips = new AnimationClipPlayable[HeavyCount];
+        mixer.SetInputCount(GuardPort + 1);
+        for (int i = 0; i < HeavyCount; i++)
+        {
+            var attack = (TitanAttack)(A + i);
+            var clip = Resources.Load<AnimationClip>(path + attack);
+            if (!clip || clip.isHumanMotion || clip.length <= Moves[A + i].to)
+            {
+                Debug.LogError("[Heavy] Không dùng được clip " + attack);
+                continue;
+            }
+            heavyClips[i] = CreateClip(clip);
+            heavyClips[i].SetApplyFootIK(false);
+            graph.Connect(heavyClips[i], 0, mixer, N + i);
+        }
+        var idle = CreateClip(rest);
+        idle.SetApplyFootIK(false);
+        graph.Connect(idle, 0, mixer, IdlePort);
+        var defense = Resources.Load<AnimationClip>(path + "NapeGuard");
+        if (defense && !defense.isHumanMotion && defense.length >= 3.49f)
+        {
+            guard = CreateClip(defense);
+            guard.SetApplyFootIK(false);
+            graph.Connect(guard, 0, mixer, GuardPort);
+        }
+        else Debug.LogError("[Heavy] Không dùng được NapeGuard.");
+    }
+
+    // Hai phía cùng về Idle ở giây 0 trước khi đổi Avatar. GrabIdle là một pose
+    // Generic ghi từ chính Idle trên Heavy, không pha trực tiếp hai kiểu binding.
+    void SwitchAvatar(bool active)
+    {
+        playingGeneric = active;
+        heavyAnimator.avatar = active ? genericAvatar : humanAvatar;
+        for (int i = N; i < IdlePort; i++) mixer.SetInputWeight(i, 0f);
+        mixer.SetInputWeight(GuardPort, 0f);
+        mixer.SetInputWeight(IdlePort, active ? 1f : 0f);
+        if (!active) return;
+        for (int i = 0; i < N; i++) mixer.SetInputWeight(i, 0f);
+        Array.Clear(attackWeight, 0, attackWeight.Length);
+        if (grounder == null) grounder = GetComponent<TitanFootGrounder>();
+        if (grounder != null) grounder.Weight = 0f;
+    }
+
     // Titan gọi mỗi khung khi còn sống. progress: < 0 không đánh, 0..1 đang lấy đà (1 = trúng), 1..2 đang thu về.
-    public void Drive(float dt, float progress, TitanAttack attack, Vector3? watch)
+    public void Drive(float dt, float progress, TitanAttack attack, Vector3? watch, float guardTime = -1f)
     {
         Stepped = false; // đặt trước khi thoát: pause ngay khung bước chân không được lặp tiếng
         if (dt <= 0f) return;
@@ -179,31 +303,71 @@ public class TitanMotion : MonoBehaviour
         // --- Đi, chạy: theo quãng đường thật, nên bị tường chặn thì chân cũng dừng
         Vector3 d = root.position - lastPos; d.y = 0f;
         lastPos = root.position;
+        bool defending = guardTime >= 0f;
+        bool heavyAction = defending || (style.heavy && progress >= 0f);
+        float time = defending ? guardTime : heavyAction ? ClipTime(attack, progress) : 0f;
+        const float handoff = 0.16f;
+        float actionLength = defending ? guard.GetAnimationClip().length : heavyAction ? Duration(attack) : 0f;
+        float edge = Mathf.Min(time, actionLength - time);
+        bool generic = heavyAction && edge >= handoff;
+        if (generic != playingGeneric) SwitchAvatar(generic);
+        transitionIdle = heavyAction ? Mathf.SmoothStep(0f, 1f, edge / handoff) : 0f;
+        if (playingGeneric)
+        {
+            float action = Mathf.SmoothStep(0f, 1f, (edge - handoff) / 0.20f);
+            int slot = (int)attack - A;
+            mixer.SetInputWeight(defending ? GuardPort : N + slot, action);
+            mixer.SetInputWeight(IdlePort, 1f - action);
+            SetTime(defending ? guard : heavyClips[slot], time);
+            speed = slowSpeed = runBlend = pitch = roll = 0f;
+            lastForward = root.forward;
+            return;
+        }
+        if (heavyAction) progress = -1f; // hai đầu clip dùng nhánh Humanoid, không tra bảng đòn cũ
         float actual = d.magnitude / dt / k;
         speed = Mathf.Lerp(speed, actual, 1f - Mathf.Exp(-8f * dt));
         slowSpeed = Mathf.Lerp(slowSpeed, speed, 1f - Mathf.Exp(-2f * dt));
         float move = Mathf.Clamp01(speed / 0.6f);
-        runBlend = Mathf.MoveTowards(runBlend, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(2.5f, 8f, speed)), 2.5f * dt);
+        float chase = style.heavy ? Mathf.InverseLerp(style.walkSpeed, style.runMin, speed * k)
+                                  : Mathf.InverseLerp(2.5f, 8f, speed);
+        runBlend = Mathf.MoveTowards(runBlend, style.runCap * Mathf.SmoothStep(0f, 1f, chase), 2.5f * dt);
 
-        float idleMix = Mathf.Lerp(1f, IdleInWalk * (1f - runBlend), move);
-        float stride = Mathf.Lerp(WalkStride * (1f - IdleInWalk), RunStride, runBlend);
+        float stride = Mathf.Lerp(style.walkStride, style.runStride, runBlend / style.runCap);
         float before = phase;
-        phase = Mathf.Repeat(phase + speed / stride * dt, 1f);
-        Stepped = progress < 0f && move > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f));
-        idleTime = Mathf.Repeat(idleTime + dt * IdleSpeed, length[0]);
+        phase = Mathf.Repeat(phase + (style.heavy ? d.magnitude / (stride * k) : speed / stride * dt), 1f);
+        Stepped = !heavyAction && progress < 0f && move > 0.5f && (phase < before || (before < 0.5f && phase >= 0.5f));
+        idleTime = Mathf.Repeat(idleTime + dt * style.idleSpeed, length[0]);
 
         // --- Đòn đánh
         float total = 0f;
         for (int i = 0; i < A; i++)
         {
             bool on = progress >= 0f && i == (int)attack;
-            attackWeight[i] = Mathf.MoveTowards(attackWeight[i], on ? 1f : 0f, dt / (on ? AttackBlendIn : AttackBlendOut));
+            attackWeight[i] = Mathf.MoveTowards(attackWeight[i], on ? 1f : 0f, dt / (on ? style.blendIn : AttackBlendOut));
             total += attackWeight[i];
         }
         float fit = total > 1f ? 1f / total : 1f;
         float rest = 1f - Mathf.Min(1f, total);
 
-        float idle = rest * idleMix, moving = rest * (1f - idleMix);
+        float idle, walk, jog;
+        if (style.heavy)
+        {
+            // C giữ 80% WalkUpright. Chỉ chuyển 20% còn lại từ Idle sang Jog, cùng pha.
+            heavyTravel = rest * move * (1f - transitionIdle);
+            walk = heavyTravel * (1f - style.runCap);
+            jog = heavyTravel * runBlend;
+            idle = (rest - heavyTravel) + heavyTravel * (style.runCap - runBlend);
+            playables[(int)Clip.Idle].SetApplyFootIK(!heavyAction && (progress >= 0f || heavyTravel < 0.5f));
+            if (progress < 0f && heavyTravel == 1f) idleTime = phase * length[0];
+        }
+        else
+        {
+            float idleMix = Mathf.Lerp(1f, IdleInWalk * (1f - runBlend), move);
+            float moving = rest * (1f - idleMix);
+            idle = rest * idleMix;
+            walk = moving * (1f - runBlend);
+            jog = moving * runBlend;
+        }
         for (int i = 0; i < A; i++)
         {
             int clip = Moves[i].clip;
@@ -216,12 +380,12 @@ public class TitanMotion : MonoBehaviour
             if (clip >= 0) SetTime(playables[clip], AttackTime(Moves[(int)attack], length[clip], progress));
         }
 
-        SetTime(playables[(int)Clip.Idle], idleTime);
+        SetTime(playables[(int)Clip.Idle], idleTime * (1f - transitionIdle));
         for (int i = (int)Clip.WalkHunched; i <= (int)Clip.Jog; i++) SetTime(playables[i], phase * length[i]);
         mixer.SetInputWeight((int)Clip.Idle, idle);
-        mixer.SetInputWeight((int)Clip.WalkHunched, moving * (1f - runBlend) * HunchInWalk);
-        mixer.SetInputWeight((int)Clip.WalkUpright, moving * (1f - runBlend) * (1f - HunchInWalk));
-        mixer.SetInputWeight((int)Clip.Jog, moving * runBlend);
+        mixer.SetInputWeight((int)Clip.WalkHunched, walk * style.hunch);
+        mixer.SetInputWeight((int)Clip.WalkUpright, walk * (1f - style.hunch));
+        mixer.SetInputWeight((int)Clip.Jog, jog);
 
         Body(dt, progress, attack, move, rest);
     }
@@ -281,7 +445,11 @@ public class TitanMotion : MonoBehaviour
         }
 
         if (grounder == null) grounder = GetComponent<TitanFootGrounder>();
-        if (grounder != null) grounder.Airborne = Mathf.Max(rest * runBlend, hop > 0f ? 1f : 0f);
+        if (grounder != null)
+        {
+            grounder.Airborne = Mathf.Max(rest * runBlend, hop > 0f ? 1f : 0f);
+            if (style.heavy) grounder.Weight = (1f - heavyTravel) * (1f - transitionIdle);
+        }
     }
 
     // Đường cong chung của một đòn: lấy đà tới back, bung tới hit ở tiến độ 1, ghì lại, rồi hồi về 0.
@@ -293,7 +461,11 @@ public class TitanMotion : MonoBehaviour
         return hit * (1f - Mathf.SmoothStep(0f, 1f, (a - 1.35f) / 0.65f));
     }
 
-    public void Release() { released = true; } // chết: giữ nguyên dáng, đầu gục dần
+    public void Release()
+    {
+        released = true; // chết: giữ nguyên dáng, đầu gục dần
+        if (style.heavy && grounder != null) grounder.Weight = 1f;
+    }
 
     // Xác đã ngã chỉ còn chìm theo gameplay root. Giữ tư thế cuối tới OnDestroy.
     public void FreezePose()
@@ -324,17 +496,18 @@ public class TitanMotion : MonoBehaviour
         if (!graph.IsValid() || Time.deltaTime <= 0f) return; // clip không ghi lại tư thế thì không được cộng dồn
         look = Mathf.MoveTowards(look, released ? 0f : 1f, 2f * Time.deltaTime);
 
-        if (look > 0f) Weight();
-        if (spine != null && look > 0f)
-            spine.rotation = Quaternion.AngleAxis((pitch + attackPitch) * look, root.right) * Quaternion.AngleAxis(roll * look, root.forward) *
-                             Quaternion.AngleAxis(attackTwist * look, root.up) * spine.rotation;
+        if (!playingGeneric && look > 0f) Weight();
+        float aim = look * (1f - heavyTravel) * (1f - transitionIdle);
+        if (spine != null && aim > 0f)
+            spine.rotation = Quaternion.AngleAxis((pitch + attackPitch - style.upright) * aim, root.right) * Quaternion.AngleAxis(roll * aim, root.forward) *
+                             Quaternion.AngleAxis(attackTwist * aim, root.up) * spine.rotation;
 
-        if (head != null && look > 0f)
+        if (head != null && aim > 0f)
         {
             Vector3 face = head.rotation * faceLocal;
             Vector3 want = lookPoint.HasValue ? (lookPoint.Value - head.position).normalized : root.forward;
             if (Vector3.Dot(want, root.forward) < 0f) want = root.forward; // ở sau lưng thì không vặn cổ
-            Vector3 aimed = Vector3.RotateTowards(face, want, 50f * Mathf.Deg2Rad * look, 0f);
+            Vector3 aimed = Vector3.RotateTowards(face, want, 50f * Mathf.Deg2Rad * aim, 0f);
             head.rotation = Quaternion.FromToRotation(face, aimed) * head.rotation;
         }
 
@@ -379,7 +552,9 @@ public class TitanMotion : MonoBehaviour
 
     void Sample()
     {
-        Array.Copy(now, prev, Limbs);
+        Array.Copy(now, prev, playingGeneric ? now.Length : Limbs);
+        if (playingGeneric)
+            for (int i = 0; i < fingers.Length; i++) now[Limbs + i] = fingers[i].position;
         for (int s = 0; s < 2; s++)
         {
             if (elbow[s] == null || hand[s] == null) continue;
@@ -389,11 +564,103 @@ public class TitanMotion : MonoBehaviour
         }
         if (chest != null) now[6] = chest.position;
         if (foot[1] != null) now[7] = foot[1].position;
-        if (!sampled) { sampled = true; Array.Copy(now, prev, Limbs); }
+        if (!sampled) { sampled = true; Array.Copy(now, prev, now.Length); }
+    }
+
+    // Chỉ lấy mặt da từ cổ tay phải trở ra. Không thêm collider vào đường bắn ODM.
+    SkinnedMeshRenderer guardBody;
+    Mesh guardPose;
+    List<Vector3> guardVertices;
+    int guardFrame = -1;
+    static Mesh guardSource;
+    static int[] guardTriangles;
+
+    void SelectGuardTriangles()
+    {
+        var bones = guardBody.bones;
+        var isHand = Array.ConvertAll(bones, b => b && b.IsChildOf(hand[1]));
+        var weights = guardBody.sharedMesh.boneWeights;
+        if (weights.Length != guardPose.vertexCount)
+        {
+            Debug.LogError("[Heavy] Thiếu trọng số để kiểm tra bàn tay NapeGuard.");
+            guardTriangles = Array.Empty<int>();
+            guardSource = guardBody.sharedMesh;
+            return;
+        }
+        bool OnHand(int index)
+        {
+            var w = weights[index];
+            return (isHand[w.boneIndex0] ? w.weight0 : 0f) + (isHand[w.boneIndex1] ? w.weight1 : 0f)
+                 + (isHand[w.boneIndex2] ? w.weight2 : 0f) + (isHand[w.boneIndex3] ? w.weight3 : 0f) >= 0.5f;
+        }
+
+        var triangles = guardPose.triangles;
+        var selected = new List<int>();
+        for (int i = 0; i < triangles.Length; i += 3)
+        {
+            if (!OnHand(triangles[i]) || !OnHand(triangles[i + 1]) || !OnHand(triangles[i + 2])) continue;
+            selected.Add(triangles[i]);
+            selected.Add(triangles[i + 1]);
+            selected.Add(triangles[i + 2]);
+        }
+        guardTriangles = selected.ToArray();
+        guardSource = guardBody.sharedMesh;
+    }
+
+    public bool GuardContact(Vector3 from, Vector3 end, out Vector3 contact)
+    {
+        contact = default;
+        if (!playingGeneric || !guardBody) return false;
+        if (!guardPose)
+        {
+            guardPose = new Mesh();
+            guardVertices = new List<Vector3>(guardBody.sharedMesh.vertexCount);
+        }
+        if (guardFrame != Time.frameCount)
+        {
+            guardBody.BakeMesh(guardPose, false);
+            guardPose.GetVertices(guardVertices);
+            guardFrame = Time.frameCount;
+        }
+        if (guardSource != guardBody.sharedMesh) SelectGuardTriangles();
+
+        // Cùng hệ toạ độ với TitanBuilder.ExactBounds. BakeMesh đã tính scale.
+        Transform body = guardBody.transform;
+        Quaternion inverse = Quaternion.Inverse(body.rotation);
+        Vector3 origin = inverse * (from - body.position);
+        Vector3 delta = inverse * (end - from);
+        float nearest = float.PositiveInfinity;
+        // Möller–Trumbore hai mặt, giới hạn ở đoạn từ camera tới điểm ngắm trên gáy.
+        for (int i = 0; i < guardTriangles.Length; i += 3)
+        {
+            Vector3 a = guardVertices[guardTriangles[i]];
+            Vector3 ab = guardVertices[guardTriangles[i + 1]] - a;
+            Vector3 ac = guardVertices[guardTriangles[i + 2]] - a;
+            Vector3 p = Vector3.Cross(delta, ac);
+            float det = Vector3.Dot(ab, p);
+            if (Mathf.Abs(det) < 1e-8f) continue;
+            Vector3 offset = origin - a;
+            float u = Vector3.Dot(offset, p) / det;
+            if (u < 0f || u > 1f) continue;
+            Vector3 q = Vector3.Cross(offset, ab);
+            float v = Vector3.Dot(delta, q) / det;
+            if (v < 0f || u + v > 1f) continue;
+            float t = Vector3.Dot(ac, q) / det;
+            if (t >= 0f && t <= 1f && t < nearest) nearest = t;
+        }
+        if (nearest > 1f) return false;
+        contact = Vector3.Lerp(from, end, nearest);
+        return true;
     }
 
     // Đầu tay đang đánh (hoặc bàn chân giẫm), để đặt bụi, tiếng và sóng chấn.
-    public Vector3 ImpactPoint(TitanAttack attack) => attack == TitanAttack.Stomp ? now[7] : now[5];
+    public Vector3 ImpactPoint(TitanAttack attack)
+    {
+        // Giữa hai nắm đấm, ngang đốt cuối ngón út (thấp nhất khi chạm đất).
+        if (attack == TitanAttack.DoubleFistSlam) return (now[Limbs + 3] + now[Limbs + 7]) * 0.5f;
+        if (style.heavy) return now[Limbs + 6]; // ngón giữa phải
+        return attack == TitanAttack.Stomp ? now[7] : now[5];
+    }
 
     // Bốn lát thời gian trong phần frame thuộc cửa sổ va chạm. Đưa mục tiêu về đúng vị trí từng lát.
     public bool Touches(TitanAttack attack, Vector3 center, float half, Vector3 travel,
@@ -401,15 +668,29 @@ public class TitanMotion : MonoBehaviour
     {
         int first = attack == TitanAttack.Stomp ? 7 : attack == TitanAttack.Lunge ? 0 : 3;
         int last = attack == TitanAttack.Stomp ? 7 : attack == TitanAttack.Lunge ? 6 : 4;
+        if (style.heavy)
+        {
+            if (!playingGeneric) { contact = default; return false; }
+            bool rightOnly = attack == TitanAttack.HeavyBackhand || attack == TitanAttack.OverheadSmash;
+            first = Limbs + (rightOnly ? Fingers.Length / 2 : 0);
+            last = now.Length - 1;
+        }
+        // Backhand quét cả cẳng tay phải (3→4), không lấy cánh tay trên hay tay trái.
+        int start = attack == TitanAttack.HeavyBackhand ? 3 : first;
         for (int t = 0; t <= 4; t++)
         {
             float time = Mathf.Lerp(begin, end, t / 4f);
             Vector3 body = center - travel * (1f - time);
-            for (int i = first; i <= last; i++)
+            for (int i = start; i <= last; i = i < first ? first : i + 1)
             {
                 if (i == 2 || i == 5) continue; // đầu ngón đã là điểm cuối của đoạn trước
                 Vector3 p = Vector3.Lerp(prev[i], now[i], time);
                 Vector3 q = i >= 6 ? p : Vector3.Lerp(prev[i + 1], now[i + 1], time);
+                if (i >= Limbs)
+                {
+                    int wrist = i - Limbs < Fingers.Length / 2 ? 1 : 4;
+                    q = Vector3.Lerp(prev[wrist], now[wrist], time);
+                }
                 // Điểm gần nhất trên đoạn tay với trục đứng capsule, kể cả hai đầu tròn.
                 Vector3 d = q - p;
                 Vector3 flat = d; flat.y = 0f;
@@ -428,6 +709,7 @@ public class TitanMotion : MonoBehaviour
 
     void OnDestroy()
     {
+        if (guardPose) Destroy(guardPose);
         if (graph.IsValid()) graph.Destroy();
     }
 }

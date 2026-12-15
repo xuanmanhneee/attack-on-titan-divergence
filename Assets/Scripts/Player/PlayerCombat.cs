@@ -2,7 +2,7 @@ using System;
 using UnityEngine;
 
 // Chiến đấu bằng kiếm. F (hoặc chuột giữa) = chém. Kiếm không mòn, không phải thay.
-// Chém đúng gáy trong tầm và góc nhìn => hạ gục ngay, không phụ thuộc tốc độ bay.
+// Chém đúng gáy không bị tay Heavy cản => hạ gục ngay, không phụ thuộc tốc độ bay.
 // Chém thân chỉ gây sát thương nhỏ.
 [RequireComponent(typeof(ODMController))]
 [RequireComponent(typeof(PlayerStamina))]
@@ -32,7 +32,8 @@ public class PlayerCombat : MonoBehaviour
             {
                 if (t == null || t.IsDead || t.Nape == null) continue;
                 Vector3 to = t.Nape.position - cam.position;
-                if (to.magnitude <= napeReach && Vector3.Angle(cam.forward, to) <= slashAngle) return true;
+                if (to.magnitude <= napeReach && Vector3.Angle(cam.forward, to) <= slashAngle &&
+                    !NapeBlocked(t, out _)) return true;
             }
             return false;
         }
@@ -43,6 +44,15 @@ public class PlayerCombat : MonoBehaviour
     SlashFeel feel;
     NapeFinisher finisher;
     float cooldown;
+    int guardCheckFrame = -1;
+    Vector3 slashStart;
+
+    internal bool NapeBlocked(Titan titan, out Vector3 contact)
+    {
+        Transform cam = odm.cameraTransform;
+        Vector3 from = guardCheckFrame == Time.frameCount ? slashStart : cam.position;
+        return titan.BlocksNape(cam, out contact, from);
+    }
 
     void Awake()
     {
@@ -70,6 +80,27 @@ public class PlayerCombat : MonoBehaviour
         GetComponent<FirstPersonSwordViewmodel>()?.PlaySlash();
         if (feel != null) feel.Swing();
 
+        // Update còn thấy xương của frame trước. Chờ Playables đặt tay và gáy
+        // trước khi xác nhận nhát chém có thể trúng Heavy đang phòng thủ.
+        foreach (Titan t in Titan.All)
+        {
+            if (t && t.IsGuardingNape && Vector3.Distance(odm.cameraTransform.position, t.Nape.position) <= napeReach)
+            {
+                guardCheckFrame = Time.frameCount;
+                slashStart = odm.cameraTransform.position;
+                return;
+            }
+        }
+        ResolveSlash();
+    }
+
+    void LateUpdate()
+    {
+        if (guardCheckFrame == Time.frameCount && !NapeFinisher.Playing) ResolveSlash();
+    }
+
+    void ResolveSlash()
+    {
         Transform cam = odm.cameraTransform;
 
         foreach (Titan t in Titan.All.ToArray())
@@ -80,6 +111,14 @@ public class PlayerCombat : MonoBehaviour
             Vector3 toNape = t.Nape.position - cam.position;
             if (toNape.magnitude <= napeReach && Vector3.Angle(cam.forward, toNape) <= slashAngle)
             {
+                // Một lần kiểm chung trước cả TryPlay và nhánh hạ trực tiếp.
+                if (NapeBlocked(t, out Vector3 contact))
+                {
+                    GameVfx.Burst(contact, new Color(1f, 0.7f, 0.2f), 12, 5f, 0.28f, 0.32f);
+                    GameAudio.Play2D(Sfx.SlashHit, 0.85f, 0.65f);
+                    Feedback?.Invoke("Tay Titan đỡ đòn!");
+                    continue;
+                }
                 // Con titan cuối: giao cho cảnh kết liễu (nó sẽ tự hạ titan đúng nhịp chém)
                 if (finisher != null && finisher.TryPlay(t))
                 {

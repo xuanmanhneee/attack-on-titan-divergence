@@ -284,7 +284,7 @@ static class TitanBuilder
         t.Nape = nape.transform;
 
         t.sway = visual;
-        t.motion = TitanMotion.TryCreate(model, t.transform, t.Nape, def.motionPath);
+        t.motion = TitanMotion.TryCreate(model, t.transform, t.Nape, def.motionPath, def.style);
         if (t.motion == null || !BuildMotionColliders(t, model.GetComponentInChildren<Animator>()))
             BuildBodyCapsule(t);
         if (t.motion == null) t.clips = TitanClipPlayer.TryCreate(model, def.modelPath);
@@ -307,7 +307,7 @@ static class TitanBuilder
         t.BodyColliders.Add(cap);
     }
 
-    // Basic cao 10 m trong T-pose, trước khi áp dụng scale của Titan. Neo theo xương để
+    // Model cao 10 m trong T-pose, trước khi áp dụng scale của Titan. Neo theo xương để
     // RefreshAnchors tự theo pose mà không cần cập nhật collider bằng code mỗi frame.
     static bool BuildMotionColliders(Titan t, Animator animator)
     {
@@ -317,6 +317,7 @@ static class TitanBuilder
         var head = animator.GetBoneTransform(HumanBodyBones.Head);
         if (pelvis == null || chest == null || head == null) return false;
 
+        var style = t.def.style;
         void Capsule(Transform bone, Vector3 center, float height, float radius)
         {
             var node = new GameObject("BodyCollider");
@@ -329,18 +330,19 @@ static class TitanBuilder
             t.BodyColliders.Add(cap);
         }
 
-        Capsule(pelvis, pelvis.position + new Vector3(0, 0.05f, 0.39f), 1.6f, 0.57f);
-        Capsule(chest, chest.position + new Vector3(0, 0.25f, 0.25f), 1.9f, 0.61f);
-        Capsule(shoulders, shoulders.position + new Vector3(0, 0.31f, 0.43f), 1.65f, 0.67f);
-        Capsule(head, head.position + Vector3.up * 0.42f, 1.54f, 0.63f);
+        void Torso(Transform bone, TitanCapsule c) => Capsule(bone, bone.position + c.offset, c.height, c.radius);
+        Torso(pelvis, style.pelvis);
+        Torso(chest, style.chest);
+        Torso(shoulders, style.shoulders);
+        Torso(head, style.head);
         // Vẫn móc được chân, nhưng không còn trụ đặc ở khoảng trống giữa hai chân.
         for (int side = 0; side < 2; side++)
         {
             var thigh = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
             var shin = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
             var foot = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
-            if (thigh != null && shin != null) Capsule(thigh, (thigh.position + shin.position) * 0.5f, 2.1f, 0.36f);
-            if (shin != null && foot != null) Capsule(shin, (shin.position + foot.position) * 0.5f, 2.48f, 0.26f);
+            if (thigh != null && shin != null) Capsule(thigh, (thigh.position + shin.position) * 0.5f, style.thighHeight, style.thighRadius);
+            if (shin != null && foot != null) Capsule(shin, (shin.position + foot.position) * 0.5f, style.shinHeight, style.shinRadius);
         }
         return true;
     }
