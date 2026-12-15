@@ -3344,6 +3344,21 @@ MonoBehaviour:
   firstButton: {fileID: 2066640986}
   secondButton: {fileID: 0}
   backButton: {fileID: 0}
+  surveyAtlas: {fileID: 2800000, guid: 912ce2fc22ee5d840a6854e03a03d01d, type: 3}
+  teamName: "Nh\u00F3m 18"
+  members:
+  - fullName: "Mai Qu\u00FD Ph\u01B0\u1EDBc"
+    studentId: "2312371"
+    role: ""
+  - fullName: "Phan L\u00EA Xu\u00E2n M\u1EA1nh"
+    studentId: "2312686"
+    role: ""
+  - fullName: "Li\u00EAng H\u00F3t Ha Luy\u1EBFn"
+    studentId: "2312682"
+    role: ""
+  - fullName: "Nguy\u1EC5n \u0110\u00ECnh Th\u1EA1ch"
+    studentId: "2314506"
+    role: ""
 --- !u!4 &734022875
 Transform:
   m_ObjectHideFlags: 0

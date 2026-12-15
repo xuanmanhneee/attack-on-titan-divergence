@@ -204,6 +204,25 @@ public static class GameVfx
     }
 
     // Vòng bụi toả sát đất (titan ngã, vật nặng rơi). radius tính bằng mét.
+    // Một đợt hạt phân bố đều trên vành tròn, vận tốc hướng ra ngoài trên mặt XZ.
+    // radius là tầm lan hình ảnh, không tham gia phép kiểm sát thương.
+    public static void HeavyDust(Vector3 pos, float radius, bool step)
+    {
+        float life = step ? 0.58f : 1.05f;
+        float speed = radius / life;
+        float size = step ? 0.48f : 0.94f;
+        var color = new Color(0.72f, 0.64f, 0.52f, step ? 0.55f : 0.82f);
+        var ring = Emit("HeavyDust", Pick(SmokeNames), pos + Vector3.up * (size * 0.34f), color,
+                        step ? 18 : 52, speed * 0.9f, speed * 1.08f, size * 0.8f, size * 1.25f,
+                        life * 0.88f, life * 1.1f, -0.04f, size * 0.45f, Vector3.zero, 0f, 1.85f, true);
+        var shape = ring.shape;
+        shape.shapeType = ParticleSystemShapeType.Circle;
+        shape.radiusThickness = 0f;
+        shape.arcMode = ParticleSystemShapeMultiModeValue.BurstSpread;
+        ring.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        ring.Play();
+    }
+
     public static void Dust(Vector3 pos, float radius)
     {
         radius = Mathf.Max(1f, radius);

@@ -111,6 +111,9 @@ public class SlashFeel : MonoBehaviour
         HitStop(Mathf.Lerp(napeStopMin, napeStopMax, p));
     }
 
+    // Rung camera do đòn của titan giáng xuống gần người chơi.
+    public void Rumble(float amount) => shake.Add(amount);
+
     public void BodyHit(Vector3 point)
     {
         trailPower = 0.75f;

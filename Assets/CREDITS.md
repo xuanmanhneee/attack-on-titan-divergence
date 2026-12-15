@@ -18,6 +18,8 @@ WRAD Arms by wriks — CC0 1.0 — https://github.com/wwwriks/wrad-arms
 | Kloofendal 48d Partly Cloudy (Pure Sky) HDRI by Greg Zaal / Poly Haven | https://polyhaven.com/a/kloofendal_48d_partly_cloudy_puresky | CC0 1.0 |
 | Medieval Village Pack (nhà, đồ trang trí) by Quaternius | https://opengameart.org/content/lowpoly-medieval-village-pack | CC0 1.0 |
 | Zombie Apocalypse Kit (model titan vô tri) by Quaternius | https://quaternius.com/packs/zombieapocalypsekit.html | CC0 1.0 |
+| Universal Animation Library (Jog, Run, WalkUpright, Swipe trong `Assets/Resources/Titans/Custom/Motion`) by Quaternius | https://opengameart.org/content/universal-animation-library | CC0 1.0 |
+| Universal Animation Library 2 (Idle, WalkHunched, Slam, Claw trong cùng thư mục) by Quaternius | https://opengameart.org/content/universal-animation-library-2 | CC0 1.0 |
 | Castle Kit by Kenney (đã tải về Assets/Models/Environment/CastleKit, chưa đặt vào scene) | https://kenney.nl/assets/castle-kit | CC0 1.0 |
 
 ## Giao diện (UI)

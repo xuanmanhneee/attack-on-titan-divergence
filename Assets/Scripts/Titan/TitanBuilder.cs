@@ -278,21 +278,6 @@ static class TitanBuilder
 
         ApplyMaterials(renderers, def);
 
-        // Va chạm đơn giản: một viên nang bao quanh thân
-        var colGo = new GameObject("BodyCollider");
-        colGo.transform.SetParent(t.transform, false);
-        colGo.transform.localPosition = new Vector3(0f, 5f, 0f);
-        var cap = colGo.AddComponent<CapsuleCollider>();
-        cap.direction = 1;
-        cap.height = 10f;
-        cap.radius = 1.3f;
-        // The attack is resolved explicitly in DoHit. Keeping the Titan body
-        // solid lets a kinematic Titan pin the player's CharacterController
-        // against roofs and walls with no escape. A trigger remains hookable
-        // and slashable without participating in movement collision.
-        cap.isTrigger = true;
-        t.BodyColliders.Add(cap);
-
         // Điểm yếu ở gáy (quả cầu đỏ)
         var nape = Part(t, PrimitiveType.Sphere, t.transform,
                         new Vector3(0f, 10f * def.napeHeight, -def.napeBack), Vector3.one * 0.7f,
@@ -302,15 +287,84 @@ static class TitanBuilder
         var napeRend = nape.GetComponent<Renderer>(); if (napeRend != null) napeRend.enabled = false; // ẩn điểm đỏ, collider/vị trí gáy vẫn giữ
 
         t.sway = visual;
-        t.clips = TitanClipPlayer.TryCreate(model, def.modelPath);
-        if (t.clips == null) t.proc = TitanProceduralAnim.TryCreate(model);
+        t.motion = TitanMotion.TryCreate(model, t.transform, t.Nape, def.motionPath, def.style);
+        if (t.motion == null || !BuildMotionColliders(t, model.GetComponentInChildren<Animator>()))
+            BuildBodyCapsule(t);
+        if (t.motion == null) t.clips = TitanClipPlayer.TryCreate(model, def.modelPath);
+        if (t.motion == null && t.clips == null) t.proc = TitanProceduralAnim.TryCreate(model);
         t.feet = TitanFootGrounder.TryCreate(model, t.transform, visual);
         return true;
+    }
+
+    static void BuildBodyCapsule(Titan t)
+    {
+        // Va chạm đơn giản: một viên nang bao quanh thân
+        var colGo = new GameObject("BodyCollider");
+        colGo.transform.SetParent(t.transform, false);
+        colGo.transform.localPosition = new Vector3(0f, 5f, 0f);
+        var cap = colGo.AddComponent<CapsuleCollider>();
+        cap.direction = 1;
+        cap.height = 10f;
+        cap.radius = 1.3f;
+        cap.isTrigger = true;
+        t.BodyColliders.Add(cap);
+    }
+
+    // Model cao 10 m trong T-pose, trước khi áp dụng scale của Titan. Neo theo xương để
+    // RefreshAnchors tự theo pose mà không cần cập nhật collider bằng code mỗi frame.
+    static bool BuildMotionColliders(Titan t, Animator animator)
+    {
+        var pelvis = animator.GetBoneTransform(HumanBodyBones.Hips);
+        var chest = animator.GetBoneTransform(HumanBodyBones.Chest);
+        var shoulders = animator.GetBoneTransform(HumanBodyBones.UpperChest) ?? chest;
+        var head = animator.GetBoneTransform(HumanBodyBones.Head);
+        if (pelvis == null || chest == null || head == null) return false;
+
+        var style = t.def.style;
+        void Capsule(Transform bone, Vector3 center, float height, float radius)
+        {
+            var node = new GameObject("BodyCollider");
+            node.transform.position = center;
+            node.transform.SetParent(bone, true);
+            var cap = node.AddComponent<CapsuleCollider>();
+            cap.radius = radius;
+            cap.height = height;
+            cap.isTrigger = true;
+            t.BodyColliders.Add(cap);
+        }
+
+        void Torso(Transform bone, TitanCapsule c) => Capsule(bone, bone.position + c.offset, c.height, c.radius);
+        Torso(pelvis, style.pelvis);
+        Torso(chest, style.chest);
+        Torso(shoulders, style.shoulders);
+        Torso(head, style.head);
+        // Vẫn móc được chân, nhưng không còn trụ đặc ở khoảng trống giữa hai chân.
+        for (int side = 0; side < 2; side++)
+        {
+            var thigh = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftUpperLeg : HumanBodyBones.RightUpperLeg);
+            var shin = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftLowerLeg : HumanBodyBones.RightLowerLeg);
+            var foot = animator.GetBoneTransform(side == 0 ? HumanBodyBones.LeftFoot : HumanBodyBones.RightFoot);
+            if (thigh != null && shin != null) Capsule(thigh, (thigh.position + shin.position) * 0.5f, style.thighHeight, style.thighRadius);
+            if (shin != null && foot != null) Capsule(shin, (shin.position + foot.position) * 0.5f, style.shinHeight, style.shinRadius);
+        }
+        return true;
+    }
+
+    // Các instance cùng material gốc và không ghi đè texture dùng chung bản chuyển sang URP.
+    static readonly Dictionary<Material, Material> motionMaterials = new Dictionary<Material, Material>();
+
+    internal static void ReleaseMotionMaterials()
+    {
+        foreach (var material in motionMaterials.Values)
+            if (material != null) Object.Destroy(material);
+        motionMaterials.Clear();
     }
 
     internal static void ApplyMaterials(Renderer[] renderers, TitanModelDef def)
     {
         Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+        bool share = !string.IsNullOrEmpty(def.motionPath) && string.IsNullOrEmpty(def.bodyTex)
+            && string.IsNullOrEmpty(def.faceTex) && string.IsNullOrEmpty(def.hairTex) && string.IsNullOrEmpty(def.weaponTex);
         var cache = new Dictionary<string, Texture2D>();
         Texture2D Tex(string path)
         {
@@ -325,6 +379,11 @@ static class TitanBuilder
             for (int i = 0; i < mats.Length; i++)
             {
                 Material source = mats[i];
+                if (share && source != null && motionMaterials.TryGetValue(source, out var shared) && shared != null)
+                {
+                    mats[i] = shared;
+                    continue;
+                }
                 string n = source != null ? source.name.ToLowerInvariant() : "";
                 string path = def.bodyTex;
                 bool hairPart = n.Contains("hair") || r.name.ToLowerInvariant().Contains("hair");
@@ -370,6 +429,7 @@ static class TitanBuilder
                 }
                 if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", 0.15f);
                 m.name = n;
+                if (share && source != null) motionMaterials[source] = m;
                 mats[i] = m;
             }
             r.sharedMaterials = mats;

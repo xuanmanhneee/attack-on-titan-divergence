@@ -18,6 +18,14 @@ class TitanFormVisual
     Vector3 eyeInHead;             // điểm mắt so với xương đầu (theo hướng xương, không theo scale)
     Vector3 restEyeHolder;         // điểm mắt lúc thủ thế, trong không gian holder
     internal float walkAmount;
+    Transform stone;
+    Vector3 pickup;
+    Quaternion pickupRotation;
+    float lift, diameter, reachTime;
+    bool grasped;
+    internal bool PickingUp => SupportingRock && lift < 1.5f;
+    const int FingerBonesPerHand = HumanBodyBones.RightThumbProximal - HumanBodyBones.LeftThumbProximal;
+    internal bool SupportingRock => stone != null;
 
     // ================= HÌNH ẢNH =================
     // Dùng model titan thật làm thân người chơi. Model Humanoid có clip đấm: camera đặt ở mắt và bám theo
@@ -204,6 +212,7 @@ class TitanFormVisual
         var ray = new Ray(headPos + Vector3.up * f.formHeight, Vector3.down);
         if (col.Raycast(ray, out RaycastHit hit, f.formHeight * 2f)) napeTop = hit.point;
 
+        ReleaseRock();
         bodyRoot = null;
         holder = null;
         proc = null;
@@ -217,6 +226,7 @@ class TitanFormVisual
     public void Destroy()
     {
         if (bodyRoot != null) Object.Destroy(bodyRoot.gameObject);
+        ReleaseRock();
         bodyRoot = null;
         holder = null;
         proc = null;
@@ -237,7 +247,8 @@ class TitanFormVisual
         // Có clip chạy thì chân/tay đã do clip điều khiển; bước chân giả và tư thế thủ chỉ bù phần còn lại.
         float noRun = 1f - punchAnim.RunWeight;
         float legAmount = walkAmount * noRun;
-        if (legBones != null && legAmount > 0.001f)
+        if (SupportingRock) CarryPose();
+        else if (legBones != null && legAmount > 0.001f)
         {
             float sw = Mathf.Sin(f.bobPhase);
             Vector3 axis = f.transform.right;
@@ -248,7 +259,7 @@ class TitanFormVisual
         }
 
         float guard = (1f - punchAnim.ActionWeight) * noRun;
-        if (armBones != null && guard > 0.001f)
+        if (!SupportingRock && armBones != null && guard > 0.001f)
         {
             Vector3 right = f.transform.right, up = f.transform.up;
             // Xoay quanh trục ngang (dương = hạ xuống), rồi quanh trục đứng để tách hai tay ra hai bên.
@@ -269,7 +280,142 @@ class TitanFormVisual
         delta.z = Mathf.Max(0f, delta.z);
         delta.y = Mathf.Max(0f, delta.y);
         Vector3 p = f.cam.localPosition;
+        // Khi khom người, mắt phải vượt qua ngực kể cả ở điểm thấp nhất của nhịp bước.
+        if (SupportingRock)
+        {
+            float grip = reachTime;
+            delta.y += Mathf.Max(0f, f.eyeLocalY + 0.52f - p.y) * grip;
+            // Khi dồn đá ra sau, thân khom thêm nên mắt cần theo hết độ dịch của đầu.
+            delta.z += 0.13f * grip + 0.55f * ShoulderLoad;
+        }
         f.cam.localPosition = new Vector3(delta.x, p.y + delta.y, delta.z);
+    }
+
+    // Chỉ giữ tham chiếu khi đang bê. Tảng đá vẫn thuộc map để nhiệm vụ tự đặt / thả đá.
+    internal bool SupportRock(Transform rock, float size)
+    {
+        if (headBone == null || punchAnim == null || f.cam == null) return false;
+        if (stone == rock) return true;
+        var rig = punchAnim.Animator;
+        // Các đốt ngón là tùy chọn với Humanoid.
+        for (int i = 0; i < 2; i++)
+        {
+            if (!rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal + i * FingerBonesPerHand) ||
+                !rig.GetBoneTransform(HumanBodyBones.LeftIndexProximal + i * FingerBonesPerHand) ||
+                !rig.GetBoneTransform(HumanBodyBones.LeftLittleProximal + i * FingerBonesPerHand)) return false;
+        }
+        stone = rock;
+        diameter = size;
+        pickup = rock.position;
+        pickupRotation = rock.rotation;
+        lift = reachTime = 0f;
+        grasped = false;
+        return true;
+    }
+
+    internal void ReleaseRock() => stone = null;
+
+    float ShoulderLoad => Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.86f, 1.44f, lift));
+
+    void CarryPose()
+    {
+        Animator rig = punchAnim.Animator;
+        Transform root = f.transform;
+        if (grasped) lift = Mathf.Min(1.5f, lift + Time.deltaTime / 1.15f);
+        else reachTime = Mathf.Min(1f, reachTime + Time.deltaTime / 0.68f);
+        float raised = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 1f, lift));
+        float grip = Mathf.SmoothStep(0f, 1f, reachTime);
+        // Đưa đá qua đầu trước, sau đó mới hạ trọng tâm về phía lưng trên.
+        float back = ShoulderLoad;
+        float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.12f, 1.5f, lift));
+        float stride = Mathf.Cos(f.bobPhase) * walkAmount;
+        float roll = -f.carryBalance * 5f + 2f * stride;
+        float release = Mathf.SmoothStep(0f, 1f, lift / 0.37f);
+        float bend = (12f + 16f * (1f - raised) + 12f * back + 11f * (1f - release)) * grip;
+        RotateBone(rig.GetBoneTransform(HumanBodyBones.Spine), bend, root.right);
+        RotateBone(rig.GetBoneTransform(HumanBodyBones.Chest), roll * grip, root.forward);
+        // Thoát thế thủ lệch vai của clip Punching, nâng xương đòn hai bên.
+        RotateBone(rig.GetBoneTransform(HumanBodyBones.UpperChest), -15f * grip, root.up);
+        RotateBone(rig.GetBoneTransform(HumanBodyBones.LeftShoulder), -15f * grip, root.forward);
+        RotateBone(rig.GetBoneTransform(HumanBodyBones.RightShoulder), 15f * grip, root.forward);
+        RotateBone(headBone, -bend * 0.8f, root.right);
+
+        // Hai vai làm mốc chung cho cả tay và đá, kể cả khi lắc người theo thanh cân bằng.
+        Vector3 shoulders = (armBones[0].position + armBones[1].position) * 0.5f;
+        float tilt = 87f * (1f - raised) - 51f * back;
+        Quaternion load = root.rotation * Quaternion.Euler(0, 0, roll) * Quaternion.Euler(tilt, 0, 0);
+        // Đá Trost không phải hình cầu. Đáy tại hai điểm đỡ cách tâm khoảng 41% đường kính.
+        Vector3 support = shoulders + load * new Vector3(0, 1.68f - 0.94f * settle, 2.01f - 0.81f * back);
+        Vector3 offset = new Vector3(0, diameter * 0.41f + 0.15f, 0.03f);
+        // Hai cổ tay tìm tới điểm đỡ cố định trên đá. Chỉ sau tiếp xúc mới đổi sang mốc vai.
+        load = Quaternion.Slerp(pickupRotation, load, release);
+        support = Vector3.Lerp(pickup - pickupRotation * offset, support, release);
+        if (grasped) stone.SetPositionAndRotation(support + load * offset, load);
+        bool bothHands = reachTime >= 1f;
+
+        for (int i = 0; i < 2; i++)
+        {
+            int side = i == 0 ? -1 : 1;
+            // Bước chậm, gối hơi chùng. Dùng cùng pha với tiếng bước và rung camera.
+            float swing = Mathf.Max(0f, -side * Mathf.Sin(f.bobPhase)) * walkAmount;
+            float knee = 14f + 12f * (1f - release) + 16f * (1f - raised) + 10f * swing + 3f * settle;
+            float step = side * stride * 21f;
+            Transform foot = rig.GetBoneTransform(HumanBodyBones.LeftFoot + i);
+            Vector3 down = root.TransformDirection(new Vector3(0.055f * side, -1, 0));
+            Aim(legBones[i], legBones[i + 2], Quaternion.AngleAxis(-knee - step, root.right) * down, grip);
+            Aim(legBones[i + 2], foot, Quaternion.AngleAxis(knee - step, root.right) * down, grip);
+            Aim(foot, rig.GetBoneTransform(HumanBodyBones.LeftToes + i), root.TransformDirection(new Vector3(0.12f * side, -0.65f, 1)), grip);
+
+            bothHands &= SupportHand(rig, i, side, support, load, grip, back);
+        }
+        if (bothHands) grasped = true;
+    }
+
+    bool SupportHand(Animator rig, int i, int side, Vector3 support, Quaternion load, float grip, float back)
+    {
+        Transform upper = armBones[i], elbow = armBones[i + 2];
+        Transform hand = rig.GetBoneTransform(HumanBodyBones.LeftHand + i);
+        // Cổ tay nằm sát mặt dưới LOD0 của đá Trost. Xoay xương, không kéo giãn cánh tay.
+        Vector3 wrist = support + load * Vector3.right * (side * 1.27f);
+        Vector3 reach = wrist - upper.position;
+        float a = (elbow.position - upper.position).magnitude;
+        float b = (hand.position - elbow.position).magnitude;
+        float d = Mathf.Clamp(reach.magnitude, 0.01f, a + b);
+        // Định lý cos cho hai đoạn vai–khuỷu và khuỷu–cổ tay.
+        float along = (a * a + d * d - b * b) / (2f*d);
+        Vector3 outwards = Vector3.ProjectOnPlane(load * new Vector3(side * (0.08f + 0.85f * back), -0.55f, 1f), reach).normalized;
+        Vector3 toElbow = reach.normalized * along + outwards * Mathf.Sqrt(Mathf.Max(0f, a * a - along * along));
+        Aim(upper, elbow, toElbow, grip);
+        Aim(elbow, hand, wrist - elbow.position, grip);
+
+        int offset = i * FingerBonesPerHand;
+        Vector3 fingers = rig.GetBoneTransform(HumanBodyBones.LeftMiddleProximal + offset).position - hand.position;
+        Vector3 across = rig.GetBoneTransform(HumanBodyBones.LeftLittleProximal + offset).position - rig.GetBoneTransform(HumanBodyBones.LeftIndexProximal + offset).position;
+        Quaternion palm = Quaternion.LookRotation(fingers, Vector3.Cross(across * side, fingers));
+        Quaternion target = load * Quaternion.LookRotation(new Vector3(side * 0.55f, 0.25f, -1f), Vector3.up);
+        hand.rotation = Quaternion.Slerp(Quaternion.identity, target * Quaternion.Inverse(palm), grip) * hand.rotation;
+
+        // Mở các ngón đang cuộn theo clip đấm, ngón cái tì sang cạnh trong.
+        for (int digit = 0; digit < 5; ++digit)
+        {
+            Transform joint = rig.GetBoneTransform(HumanBodyBones.LeftThumbProximal + offset + digit * 3);
+            Vector3 dir = digit == 0 ? load * new Vector3(-side, 0.02f, -0.5f)
+                : target * new Vector3((2.5f - digit) * side * 0.12f, 0.10f, 1);
+            for (int j = 0; j < 3 && joint != null && joint.childCount > 0; ++j)
+            {
+                Transform next = joint.GetChild(0);
+                Aim(joint, next, dir, grip);
+                joint = next;
+            }
+        }
+        return (hand.position - wrist).sqrMagnitude < 0.08f * 0.08f;
+    }
+
+    static void Aim(Transform bone, Transform child, Vector3 direction, float weight)
+    {
+        if (child == null) return;
+        var turn = Quaternion.FromToRotation(child.position - bone.position, direction);
+        bone.rotation = Quaternion.Slerp(Quaternion.identity, turn, weight) * bone.rotation;
     }
 
     Vector3 EyeWorld() => headBone.position + headBone.rotation * eyeInHead;

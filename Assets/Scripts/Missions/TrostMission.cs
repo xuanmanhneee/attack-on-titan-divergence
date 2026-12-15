@@ -20,6 +20,7 @@ public class TrostMission : MonoBehaviour
     [Header("Số lượng và thời gian")]
     public int clearTitans = 6;
     public int reinforceTitans = 6;
+    const string ReinforcementBoss = "MeshyGluttonousTitan";
     public float phaseDelay = 4f;
     public float minSpawnDistance = 90f;
 
@@ -77,6 +78,12 @@ public class TrostMission : MonoBehaviour
         SubscribeTitanEvents();
         CreateRock();
         SpawnClearWave();
+        // Pool add-on không nạp boss ở wave đầu. Đọc trước prefab (boss và các Titan add-on) trong màn chờ.
+        if (CustomTitans.Mode == EnemyMode.Titans)
+        {
+            foreach (var def in CustomTitans.Roster) TitanModels.Preload(def);
+            if (reinforceTitans > 0) TitanModels.Preload(ReinforcementBoss);
+        }
         gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
     }
 
@@ -159,7 +166,7 @@ public class TrostMission : MonoBehaviour
 
     void SpawnReinforcements()
     {
-        var abnormal = TitanModels.Get("MeshyGluttonousTitan");
+        var abnormal = TitanModels.Get(ReinforcementBoss);
         for (int i = 0; i < reinforceTitans; i++)
         {
             bool boss = (i == 0 && abnormal != null);
@@ -224,27 +231,37 @@ public class TrostMission : MonoBehaviour
         }
     }
 
+    // Đứng bên đường dẫn tới cổng. Mặt đá đã đo cho hai bàn tay hướng về điểm này.
+    Vector3 CarryDirection => Vector3.ProjectOnPlane(map.gate - map.rockStart, Vector3.up).normalized;
+    Vector3 PickupPoint => map.rockStart - CarryDirection * (rockDiameter * 0.585f);
+
+    void PlaceRock()
+    {
+        rock.transform.SetPositionAndRotation(map.rockStart + Vector3.up * (rockDiameter * 0.45f),
+            Quaternion.LookRotation(CarryDirection) * Quaternion.Euler(87f, 0f, 0f));
+    }
+
     void UpdateApproach()
     {
         form.PrepareCarryMission();
-        Vector3 d = odm.transform.position - map.rockStart;
-        d.y = 0f;
-        ObjectiveText = "3/3  Hoá Titan và tới tảng đá (" + Mathf.RoundToInt(d.magnitude) + " m)";
-        if (form.IsTitan && d.magnitude <= pickupRadius && form.BeginCarry(map.gate))
-        {
-            Current = Phase.Carry;
-            carryStart = odm.transform.position;
-            carryStart.y = map.GroundAt(carryStart);
-            Balance = balanceVelocity = outOfBalanceTime = 0f;
-            PickNewDrift();
-            rockCollider.enabled = false;
-            gm.Say("Giữ W để tiến, dùng A/D để giữ thăng bằng!");
-        }
+        Vector3 d = Vector3.ProjectOnPlane(odm.transform.position - PickupPoint, Vector3.up);
+        ObjectiveText = "3/3  Hoá Titan và tới điểm nhấc đá (" + Mathf.RoundToInt(d.magnitude) + " m)";
+        if (!form.IsTitan || d.magnitude > Mathf.Min(pickupRadius, 4f)) return;
+        if (!form.BeginCarry(map.gate, PickupPoint)) return;
+        Current = Phase.Carry;
+        carryStart = PickupPoint;
+        carryStart.y = map.GroundAt(carryStart);
+        Balance = balanceVelocity = outOfBalanceTime = 0f;
+        PickNewDrift();
+        rockCollider.enabled = false;
+        gm.Say("Giữ W để tiến, dùng A/D để giữ thăng bằng!");
     }
 
     void UpdateCarry(float dt)
     {
-        if (resetting || finishing) return;
+        if (resetting || finishing || form.ApproachingRock) return;
+        if (!form.visual.SupportingRock) UpdateCarriedRock();
+        if (form.visual.PickingUp) return;
 
         bool moving = form.CarryForwardHeld;
         driftTimer -= dt;
@@ -262,7 +279,6 @@ public class TrostMission : MonoBehaviour
         Balance = Mathf.Clamp(Balance + balanceVelocity * dt, -1f, 1f);
         Debug.Assert(Balance >= -1f && Balance <= 1f, "Balance must stay in [-1, 1]");
         form.SetCarryBalance(Balance);
-        UpdateCarriedRock();
 
         outOfBalanceTime = Mathf.Abs(Balance) >= 0.999f ? outOfBalanceTime + dt : 0f;
         if (outOfBalanceTime > failGrace) { StartCoroutine(ResetCarry()); return; }
@@ -287,7 +303,10 @@ public class TrostMission : MonoBehaviour
         form.PauseCarry(true);
         form.AddCarryImpact(1f);
         GameAudio.Play(Sfx.Thud, rock.transform.position, 1f, 0.8f);
-        rock.transform.position = new Vector3(rock.transform.position.x, map.GroundAt(rock.transform.position) + rockDiameter * 0.5f, rock.transform.position.z);
+        // Khi tay nhả, cho đá rơi phía trước thay vì rơi xuyên thân đang ở ngay dưới đá.
+        Vector3 drop = odm.transform.position + odm.transform.forward * (rockDiameter * 0.6f);
+        drop.y = map.GroundAt(drop) + rockDiameter * 0.5f;
+        rock.transform.position = drop;
 
         const float fadeTime = 0.65f;
         for (float t = 0f; t < fadeTime; t += Time.deltaTime)
@@ -301,6 +320,7 @@ public class TrostMission : MonoBehaviour
         form.SetCarryBalance(0f);
         PickNewDrift();
         rockDropped = false;
+        PlaceRock();
         UpdateCarriedRock();
         form.PauseCarry(false);
         resetting = false;
@@ -325,7 +345,8 @@ public class TrostMission : MonoBehaviour
 
     void UpdateCarriedRock()
     {
-        if (rockDropped) return;
+        if (rockDropped || form.visual.SupportRock(rock.transform, rockDiameter)) return;
+        // Dự phòng khi model thiếu rig Humanoid.
         Transform t = odm.transform;
         rock.transform.position = t.position + t.forward * (rockDiameter * 0.4f) + Vector3.up * (rockDiameter * 0.85f);
         rock.transform.rotation = t.rotation * Quaternion.Euler(0f, 0f, -Balance * 5f);
@@ -335,7 +356,7 @@ public class TrostMission : MonoBehaviour
     {
         rock = new GameObject("MissionBoulder");
         rock.transform.SetParent(map.root != null ? map.root.transform : null, true);
-        rock.transform.position = map.rockStart + Vector3.up * (rockDiameter * 0.5f);
+        rock.transform.position = map.rockStart;
         GameObject visual;
         if (map.rockPrefab != null)
         {
@@ -366,6 +387,7 @@ public class TrostMission : MonoBehaviour
             for (int i = 1; i < renderers.Length; i++) bounds.Encapsulate(renderers[i].bounds);
             visual.transform.position += rock.transform.position - bounds.center;
         }
+        PlaceRock();
         rockCollider = rock.AddComponent<SphereCollider>();
         rockCollider.radius = rockDiameter * 0.5f;
     }
@@ -408,7 +430,7 @@ public class TrostMission : MonoBehaviour
             Markers.Add(new Marker { pos = dep.pos, label = "TIẾP TẾ " + pct + "%", color = new Color(0.3f, 1f, 0.6f) });
         }
         if (Current == Phase.Approach)
-            Markers.Add(new Marker { pos = map.rockStart, label = "TẢNG ĐÁ", color = new Color(1f, 0.72f, 0.2f) });
+            Markers.Add(new Marker { pos = PickupPoint, label = "NHẤC ĐÁ", color = new Color(1f, 0.72f, 0.2f) });
         else if (Current == Phase.Carry)
             Markers.Add(new Marker { pos = map.gate, label = "CỔNG", color = new Color(1f, 0.6f, 0.15f) });
     }

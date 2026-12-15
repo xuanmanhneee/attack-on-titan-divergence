@@ -46,7 +46,7 @@ public static class SettingsSchema
     {
         null,
         "Game chưa có nhạc nền và hiệu ứng riêng; hiện các thanh này áp dụng cho âm thanh giao diện. Thả file vào Assets/Resources/UI/Audio để thay.",
-        "Khi bật VSync, giới hạn FPS có thể bị bỏ qua. Độ phân giải chỉ có tác dụng rõ khi chạy chế độ cửa sổ.",
+        "Khi bật VSync, giới hạn FPS có thể bị bỏ qua. Độ phân giải chỉ có tác dụng rõ khi chạy chế độ cửa sổ. Chế độ quái áp dụng từ nhiệm vụ mới.",
         "Di chuyển bằng W/A/S/D và chuột (cố định). Gán trùng phím sẽ đổi chỗ với hành động kia. Esc để hủy khi đang chờ phím."
     };
 
@@ -122,7 +122,9 @@ public static class SettingsSchema
                   () => Mathf.Max(0, Array.IndexOf(GameSettings.FpsOptions, GameSettings.FpsLimit)),
                   i => GameSettings.FpsLimit = GameSettings.FpsOptions[i]),
             Toggle("toon", "Đồ họa hoạt hình (viền nét)", () => GameSettings.Toon, v => GameSettings.Toon = v),
-            Toggle("screenShake", "Rung màn hình (dạng titan)", () => GameSettings.ScreenShake, v => GameSettings.ScreenShake = v)
+            Toggle("screenShake", "Rung màn hình (dạng titan)", () => GameSettings.ScreenShake, v => GameSettings.ScreenShake = v),
+            Cycle("enemyMode", "Chế độ quái", () => GameSettings.EnemyModeOptions,
+                  () => GameSettings.EnemyModeIndex, i => GameSettings.EnemyModeIndex = i)
         };
 
         var keys = new List<SettingDef>();

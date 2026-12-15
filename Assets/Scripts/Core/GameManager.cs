@@ -229,6 +229,7 @@ public class GameManager : MonoBehaviour
 
     void OnDestroy()
     {
+        TitanBuilder.ReleaseMotionMaterials();
         Titan.Killed -= OnTitanKilled;
         PlayerCombat.Feedback -= Say;
         GameSettings.Changed -= RebuildHint;

@@ -160,6 +160,8 @@ public class NapeFinisher : MonoBehaviour
     // nhiều model tắt Read/Write): lưới tĩnh lấy khung bao theo hướng của chính nó nên không bị phình khi titan xoay.
     float SkinDepthBehindNape()
     {
+        // Titan add-on: gáy bám xương cổ và nằm sẵn trên mặt da; thân khom làm khung bao lố ra sau lưng
+        if (target.motion != null) return titanHeight * target.def.style.finisherDepth;
         float depth = 0f;
         foreach (var r in target.GetComponentsInChildren<Renderer>())
         {
