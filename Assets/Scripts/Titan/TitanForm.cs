@@ -436,7 +436,7 @@ public class TitanForm : MonoBehaviour
     public float revertLightning = 0.9f;
     float revertTimer = -1f;
 
-    void EndTransform()
+    void EndTransform(bool leaveCorpse = true)
     {
         revertTimer = -1f;
         if (sfxSource != null) sfxSource.Stop(); // cắt sfx khi biến hình / hoàn nguyên kết thúc
@@ -446,7 +446,7 @@ public class TitanForm : MonoBehaviour
         Vector3 feetXZ = transform.position;
 
         // Để lại xác titan nằm úp, người đứng trên gáy; không có model thì đứng tại chỗ như cũ.
-        if (state == State.Titan && visual.LeaveCorpse(out Vector3 napeTop))
+        if (leaveCorpse && state == State.Titan && visual.LeaveCorpse(out Vector3 napeTop))
         {
             feetY = napeTop.y;
             feetXZ = new Vector3(napeTop.x, 0f, napeTop.z);
@@ -552,7 +552,8 @@ public class TitanForm : MonoBehaviour
     void OnDisable()
     {
         // Bị tắt giữa chừng (đổi scene, chết...): trả mọi thứ về như cũ.
-        if (state != State.Human && odm != null && health != null && controller != null) EndTransform();
+        if (state != State.Human && odm != null && health != null && controller != null)
+            EndTransform(false); // đang tắt Player/đổi scene: không được SetParent hay tạo object mới (không để lại xác)
     }
 
     // Sau khi Animator đã dựng tư thế: thêm bước chân và cho camera đi theo đầu.

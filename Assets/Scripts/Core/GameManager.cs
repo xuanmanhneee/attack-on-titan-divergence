@@ -9,6 +9,12 @@ public class GameManager : MonoBehaviour
 {
     public enum State { Title, Loading, Playing, Paused, Won, Lost }
 
+    public event System.EventHandler<OnGameEndedEventArgs> OnGameEnded;
+    public class OnGameEndedEventArgs : System.EventArgs
+    {
+        public bool won;
+    }
+
     [Header("Đợt titan")]
     public int totalWaves = 3;
     public int firstWaveTitans = 2;
@@ -79,7 +85,10 @@ public class GameManager : MonoBehaviour
         // Trost (or spawn combat waves) merely because it reuses ODMController.
         if (FindAnyObjectByType<Chapter0Training>() != null) return;
         if (FindAnyObjectByType<ODMController>() == null) return;
-        new GameObject("GameManager").AddComponent<GameManager>();
+        var go = new GameObject("GameManager");
+        go.AddComponent<GameManager>();
+        go.AddComponent<MissionStats>(); // tạo trước Start của scene để UI đăng ký sự kiện được
+        go.AddComponent<MissionRecords>();
     }
 
     void Start()
@@ -175,7 +184,9 @@ public class GameManager : MonoBehaviour
                GameSettings.KeyName(GameSettings.KeyOf(2)) + ": thu dây   " +
                GameSettings.KeyName(GameSettings.KeyOf(3)) + ": gas   " +
                "G: hoá titan   V: đổi camera   " +
-               GameSettings.KeyName(GameSettings.KeyOf(5)) + ": làm chậm   Esc: tạm dừng";
+               GameSettings.KeyName(GameSettings.KeyOf(5)) + ": làm chậm   " +
+               (WorldMap.Instance != null ? WorldMap.Instance.GetToggleKeysText() + ": bản đồ   " : "") +
+               "Esc: tạm dừng";
     }
 
     const string TitanHint =
@@ -327,6 +338,7 @@ public class GameManager : MonoBehaviour
         Current = s;
         ApplyState(true);
         menu.ShowResult(s == State.Won, kills, playTime);
+        OnGameEnded?.Invoke(this, new OnGameEndedEventArgs { won = s == State.Won });
     }
 
     void ApplyState(bool stopped)

@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 204781711b4093f47922f549e0f0d02e, type: 3}
+  m_Name: MissionScoring
+  m_EditorClassIdentifier: Assembly-CSharp::MissionScoringSO
+  pointsPerKill: 100
+  pointsPerNapeKill: 50
+  winPoints: 1000
+  timeBonusMax: 1000
+  timeBonusFullSeconds: 300
+  timeBonusZeroSeconds: 900
+  accuracyBonusMax: 500
+  gasBonusMax: 300
+  gasBonusZeroTanks: 4
+  damagePenaltyPerFullHealth: 400
+  damagePenaltyMax: 800
+  gradeSScore: 4000
+  gradeAScore: 3200
+  gradeBScore: 2400
+  gradeCScore: 1600
+  bestGradeOnLoss: 3

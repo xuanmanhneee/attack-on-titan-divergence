@@ -12,6 +12,8 @@ public class PlayerCombat : MonoBehaviour
     public float napeReach = 10f;
     public float bodyReach = 5f;
     public float slashAngle = 80f;
+    [Tooltip("Chế độ tự động: lại gần gáy trong tầm này (không cần nhìn đúng hướng) là tự chém.")]
+    public float autoReach = 7f;
 
     [Header("Sát thương")]
     public float bodyDamage = 8f;
@@ -20,6 +22,12 @@ public class PlayerCombat : MonoBehaviour
     public float slashCooldown = 0.45f;
 
     public static event Action<string> Feedback;
+    public static event EventHandler<OnAnySlashEventArgs> OnAnySlash;
+    public class OnAnySlashEventArgs : EventArgs
+    {
+        public bool hitTitan;
+        public bool killedByNape;
+    }
 
     // Có gáy titan nào trong tầm và góc chém không (HUD dùng để báo "chém được")
     public bool CanKillNow
@@ -45,6 +53,7 @@ public class PlayerCombat : MonoBehaviour
     NapeFinisher finisher;
     float cooldown;
     int guardCheckFrame = -1;
+    bool pendingAutoSlash;
     Vector3 slashStart;
 
     internal bool NapeBlocked(Titan titan, out Vector3 contact)
@@ -69,9 +78,20 @@ public class PlayerCombat : MonoBehaviour
         cooldown -= dt;
 
         if (GameInput.GetKeyDown(KeyCode.F) || GameInput.GetMouseButtonDown(2)) Slash();
+        else if (GameSettings.CombatMode == 1 && cooldown <= 0f && AutoTargetInReach()) Slash(true);
     }
 
-    void Slash()
+    // Chế độ tự động: có gáy titan nào đủ gần để tự chém không
+    bool AutoTargetInReach()
+    {
+        if (odm == null || odm.cameraTransform == null) return false;
+        foreach (Titan t in Titan.All)
+            if (t != null && !t.IsDead && t.Nape != null
+                && Vector3.Distance(odm.cameraTransform.position, t.Nape.position) <= autoReach) return true;
+        return false;
+    }
+
+    void Slash(bool auto = false)
     {
         if (cooldown > 0f) return;
         if (stamina != null && !stamina.TrySpend(stamina.stats.slashCost)) { Feedback?.Invoke(stamina.Exhausted ? "Kiệt sức! Hãy nghỉ" : "Không đủ thể lực để chém"); return; }
@@ -84,24 +104,27 @@ public class PlayerCombat : MonoBehaviour
         // trước khi xác nhận nhát chém có thể trúng Heavy đang phòng thủ.
         foreach (Titan t in Titan.All)
         {
-            if (t && t.IsGuardingNape && Vector3.Distance(odm.cameraTransform.position, t.Nape.position) <= napeReach)
+            if (t && t.IsGuardingNape && Vector3.Distance(odm.cameraTransform.position, t.Nape.position) <= (auto ? autoReach : napeReach))
             {
                 guardCheckFrame = Time.frameCount;
+                pendingAutoSlash = auto;
                 slashStart = odm.cameraTransform.position;
                 return;
             }
         }
-        ResolveSlash();
+        ResolveSlash(auto);
     }
 
     void LateUpdate()
     {
-        if (guardCheckFrame == Time.frameCount && !NapeFinisher.Playing) ResolveSlash();
+        if (guardCheckFrame == Time.frameCount && !NapeFinisher.Playing) ResolveSlash(pendingAutoSlash);
     }
 
-    void ResolveSlash()
+    void ResolveSlash(bool auto)
     {
         Transform cam = odm.cameraTransform;
+        bool hitTitan = false;
+        bool killedByNape = false;
 
         foreach (Titan t in Titan.All.ToArray())
         {
@@ -109,7 +132,7 @@ public class PlayerCombat : MonoBehaviour
 
             // 1) Gáy
             Vector3 toNape = t.Nape.position - cam.position;
-            if (toNape.magnitude <= napeReach && Vector3.Angle(cam.forward, toNape) <= slashAngle)
+            if (toNape.magnitude <= (auto ? autoReach : napeReach) && (auto || Vector3.Angle(cam.forward, toNape) <= slashAngle))
             {
                 // Một lần kiểm chung trước cả TryPlay và nhánh hạ trực tiếp.
                 if (NapeBlocked(t, out Vector3 contact))
@@ -120,6 +143,8 @@ public class PlayerCombat : MonoBehaviour
                     continue;
                 }
                 // Con titan cuối: giao cho cảnh kết liễu (nó sẽ tự hạ titan đúng nhịp chém)
+                hitTitan = true;
+                killedByNape = true;
                 if (finisher != null && finisher.TryPlay(t))
                 {
                     GameAudio.Play2D(Sfx.SlashHit, 0.6f);
@@ -143,6 +168,7 @@ public class PlayerCombat : MonoBehaviour
                 if (to.magnitude <= bodyReach && Vector3.Angle(cam.forward, to) <= slashAngle)
                 {
                     t.Damage(bodyDamage, transform.position);
+                    hitTitan = true;
                     GameAudio.Play2D(Sfx.SlashHit, 0.5f, 0.85f);
                     if (feel != null) feel.BodyHit(p);
                     break;
@@ -150,6 +176,11 @@ public class PlayerCombat : MonoBehaviour
             }
         }
 
+        OnAnySlash?.Invoke(this, new OnAnySlashEventArgs
+        {
+            hitTitan = hitTitan,
+            killedByNape = killedByNape
+        });
     }
 
 }

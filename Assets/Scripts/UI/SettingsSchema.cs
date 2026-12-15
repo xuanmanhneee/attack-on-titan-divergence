@@ -90,6 +90,7 @@ public static class SettingsSchema
             Toggle("invertY", "Đảo trục Y (chuột)", () => GameSettings.InvertY, v => GameSettings.InvertY = v),
             Slider("fov", "Góc nhìn (FOV)", 60f, 100f, 1f, () => GameSettings.Fov, v => GameSettings.Fov = v, v => v.ToString("0") + "°"),
             Toggle("slowmo", "Làm chậm thời gian trên không", () => GameSettings.SlowMo, v => GameSettings.SlowMo = v),
+            Cycle("combatMode", "Kiểu chiến đấu", () => GameSettings.CombatModeOptions, () => GameSettings.CombatMode, i => GameSettings.CombatMode = i),
             Toggle("finisher", "Cảnh kết liễu titan cuối", () => GameSettings.Finisher, v => GameSettings.Finisher = v),
             Toggle("speedLines", "Vệt tốc độ khi bay nhanh", () => GameSettings.SpeedLines, v => GameSettings.SpeedLines = v),
             Toggle("smartAim", "Ngắm hỗ trợ (smart aim)", () => GameSettings.SmartAim, v => GameSettings.SmartAim = v),
