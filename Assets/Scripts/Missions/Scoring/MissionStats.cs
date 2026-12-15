@@ -48,7 +48,7 @@ public class MissionStats : MonoBehaviour
     private void Start()
     {
         gameManager = GetComponent<GameManager>();
-        odmController = FindFirstObjectByType<ODMController>();
+        odmController = FindAnyObjectByType<ODMController>();
         playerHealth = odmController.GetComponent<Health>();
 
         gameManager.OnGameEnded += GameManager_OnGameEnded;
@@ -59,6 +59,14 @@ public class MissionStats : MonoBehaviour
 
     private void OnDestroy()
     {
+        if (gameManager != null)
+        {
+            gameManager.OnGameEnded -= GameManager_OnGameEnded;
+        }
+        if (playerHealth != null)
+        {
+            playerHealth.Damaged -= PlayerHealth_Damaged;
+        }
         PlayerCombat.OnAnySlash -= PlayerCombat_OnAnySlash;
         Titan.Killed -= Titan_Killed;
         if (Instance == this)
