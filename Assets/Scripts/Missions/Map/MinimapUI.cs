@@ -42,8 +42,8 @@ public class MinimapUI : MonoBehaviour
 
     private void Start()
     {
-        gameManager = FindFirstObjectByType<GameManager>();
-        odmController = FindFirstObjectByType<ODMController>();
+        gameManager = FindAnyObjectByType<GameManager>();
+        odmController = FindAnyObjectByType<ODMController>();
 
         pixelsPerMeter = viewport.rect.width / 2f / viewRadiusMeters;
         mapImage.texture = WorldMap.Instance.GetMapTexture();

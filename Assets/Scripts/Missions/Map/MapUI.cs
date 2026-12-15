@@ -32,7 +32,7 @@ public class MapUI : MonoBehaviour
 
     private void Start()
     {
-        odmController = FindFirstObjectByType<ODMController>();
+        odmController = FindAnyObjectByType<ODMController>();
         mapImage.texture = WorldMap.Instance.GetMapTexture();
 
         WorldMap.Instance.OnMapOpened += WorldMap_OnMapOpened;

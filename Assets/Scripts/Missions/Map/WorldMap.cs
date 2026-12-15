@@ -40,7 +40,7 @@ public class WorldMap : MonoBehaviour
 
     private void Start()
     {
-        gameManager = FindFirstObjectByType<GameManager>();
+        gameManager = FindAnyObjectByType<GameManager>();
 
         CaptureMapTexture();
     }
@@ -130,7 +130,7 @@ public class WorldMap : MonoBehaviour
             HideRenderers(titan.gameObject, hiddenRendererList);
         }
 
-        ODMController odmController = FindFirstObjectByType<ODMController>();
+        ODMController odmController = FindAnyObjectByType<ODMController>();
         if (odmController != null)
         {
             HideRenderers(odmController.gameObject, hiddenRendererList);
