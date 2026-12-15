@@ -565,7 +565,7 @@ public class TitanForm : MonoBehaviour
 
     // ================= ĐIỀU KHIỂN TITAN =================
     Vector3 carryTarget;
-    float carryBalance;
+    internal float carryBalance;
     bool carryPaused;
     public float carrySpeed = 1.8f;
     public float carryStepShake = 1f;
@@ -592,7 +592,11 @@ public class TitanForm : MonoBehaviour
     }
 
     public void SetCarryBalance(float value) { carryBalance = Mathf.Clamp(value, -1f, 1f); }
-    public void PauseCarry(bool paused) { carryPaused = paused; }
+    public void PauseCarry(bool paused)
+    {
+        carryPaused = paused;
+        if (paused) visual.ReleaseRock();
+    }
     public void AddCarryImpact(float amount) { shake.Add(amount); }
 
     public void ResetCarryPosition(Vector3 groundPosition)
@@ -607,6 +611,7 @@ public class TitanForm : MonoBehaviour
 
     public void EndCarry()
     {
+        visual.ReleaseRock();
         IsCarryingRock = false;
         CarryForwardHeld = false;
         carryPaused = false;
@@ -652,7 +657,8 @@ public class TitanForm : MonoBehaviour
         visual.walkAmount = Mathf.MoveTowards(visual.walkAmount, moveAmount, dt * 3f);
         if (visual.punchAnim != null)
         {
-            visual.punchAnim.Locomotion = moveAmount;
+            // Giữ khung đứng của graph, dùng bước chân theo quãng đường khi bê đá.
+            visual.punchAnim.Locomotion = visual.SupportingRock ? 0f : moveAmount;
             visual.punchAnim.RunSpeed = Mathf.Max(minRunAnimSpeed, moveAmount) * runAnimSpeed;
         }
         if (visual.proc != null)

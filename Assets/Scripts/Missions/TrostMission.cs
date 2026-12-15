@@ -294,7 +294,10 @@ public class TrostMission : MonoBehaviour
         form.PauseCarry(true);
         form.AddCarryImpact(1f);
         GameAudio.Play(Sfx.Thud, rock.transform.position, 1f, 0.8f);
-        rock.transform.position = new Vector3(rock.transform.position.x, map.GroundAt(rock.transform.position) + rockDiameter * 0.5f, rock.transform.position.z);
+        // Khi tay nhả, cho đá rơi phía trước thay vì rơi xuyên thân đang ở ngay dưới đá.
+        Vector3 drop = odm.transform.position + odm.transform.forward * (rockDiameter * 0.6f);
+        drop.y = map.GroundAt(drop) + rockDiameter * 0.5f;
+        rock.transform.position = drop;
 
         const float fadeTime = 0.65f;
         for (float t = 0f; t < fadeTime; t += Time.deltaTime)
@@ -308,6 +311,8 @@ public class TrostMission : MonoBehaviour
         form.SetCarryBalance(0f);
         PickNewDrift();
         rockDropped = false;
+        rock.transform.position = map.rockStart + Vector3.up * (rockDiameter * 0.5f);
+        rock.transform.rotation = Quaternion.identity;
         UpdateCarriedRock();
         form.PauseCarry(false);
         resetting = false;
@@ -332,7 +337,8 @@ public class TrostMission : MonoBehaviour
 
     void UpdateCarriedRock()
     {
-        if (rockDropped) return;
+        if (rockDropped || form.visual.SupportRock(rock.transform, rockDiameter)) return;
+        // Dự phòng khi model thiếu rig Humanoid.
         Transform t = odm.transform;
         rock.transform.position = t.position + t.forward * (rockDiameter * 0.4f) + Vector3.up * (rockDiameter * 0.85f);
         rock.transform.rotation = t.rotation * Quaternion.Euler(0f, 0f, -Balance * 5f);
