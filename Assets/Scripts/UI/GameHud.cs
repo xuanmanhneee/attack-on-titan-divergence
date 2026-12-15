@@ -376,7 +376,7 @@ public class GameHud : MonoBehaviour
                 if (t == null || t.IsDead || t.Nape == null) continue;
                 Vector2 p; float z;
                 if (!ToCanvas(t.Nape.position, out p, out z) || z > 140f) continue;
-                bool inRange = Vector3.Distance(cam.transform.position, t.Nape.position) <= combat.napeReach;
+                bool inRange = combat.TargetsNape(t, false) || (GameSettings.CombatMode == 1 && combat.TargetsNape(t, true));
                 if (inRange && combat.NapeBlocked(t, out _)) continue;
                 var it = napes.Next();
                 float size = inRange ? 80f : 44f;

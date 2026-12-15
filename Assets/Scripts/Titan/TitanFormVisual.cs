@@ -21,7 +21,9 @@ class TitanFormVisual
     Transform stone;
     Vector3 pickup;
     Quaternion pickupRotation;
-    float lift, diameter;
+    float lift, diameter, reachTime;
+    bool grasped;
+    internal bool PickingUp => SupportingRock && lift < 1.5f;
     const int FingerBonesPerHand = HumanBodyBones.RightThumbProximal - HumanBodyBones.LeftThumbProximal;
     internal bool SupportingRock => stone != null;
 
@@ -281,7 +283,7 @@ class TitanFormVisual
         // Khi khom người, mắt phải vượt qua ngực kể cả ở điểm thấp nhất của nhịp bước.
         if (SupportingRock)
         {
-            float grip = Mathf.Clamp01(lift * 4f);
+            float grip = reachTime;
             delta.y += Mathf.Max(0f, f.eyeLocalY + 0.52f - p.y) * grip;
             // Khi dồn đá ra sau, thân khom thêm nên mắt cần theo hết độ dịch của đầu.
             delta.z += 0.13f * grip + 0.55f * ShoulderLoad;
@@ -306,7 +308,8 @@ class TitanFormVisual
         diameter = size;
         pickup = rock.position;
         pickupRotation = rock.rotation;
-        lift = 0f;
+        lift = reachTime = 0f;
+        grasped = false;
         return true;
     }
 
@@ -318,15 +321,17 @@ class TitanFormVisual
     {
         Animator rig = punchAnim.Animator;
         Transform root = f.transform;
-        lift = Mathf.Min(1.5f, lift + Time.deltaTime / 1.15f);
+        if (grasped) lift = Mathf.Min(1.5f, lift + Time.deltaTime / 1.15f);
+        else reachTime = Mathf.Min(1f, reachTime + Time.deltaTime / 0.68f);
         float raised = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.18f, 1f, lift));
-        float grip = Mathf.SmoothStep(0f, 1f, lift / 0.25f);
+        float grip = Mathf.SmoothStep(0f, 1f, reachTime);
         // Đưa đá qua đầu trước, sau đó mới hạ trọng tâm về phía lưng trên.
         float back = ShoulderLoad;
         float settle = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(1.12f, 1.5f, lift));
         float stride = Mathf.Cos(f.bobPhase) * walkAmount;
         float roll = -f.carryBalance * 5f + 2f * stride;
-        float bend = (12f + 16f * (1f - raised) + 12f * back) * grip;
+        float release = Mathf.SmoothStep(0f, 1f, lift / 0.37f);
+        float bend = (12f + 16f * (1f - raised) + 12f * back + 11f * (1f - release)) * grip;
         RotateBone(rig.GetBoneTransform(HumanBodyBones.Spine), bend, root.right);
         RotateBone(rig.GetBoneTransform(HumanBodyBones.Chest), roll * grip, root.forward);
         // Thoát thế thủ lệch vai của clip Punching, nâng xương đòn hai bên.
@@ -341,15 +346,19 @@ class TitanFormVisual
         Quaternion load = root.rotation * Quaternion.Euler(0, 0, roll) * Quaternion.Euler(tilt, 0, 0);
         // Đá Trost không phải hình cầu. Đáy tại hai điểm đỡ cách tâm khoảng 41% đường kính.
         Vector3 support = shoulders + load * new Vector3(0, 1.68f - 0.94f * settle, 2.01f - 0.81f * back);
-        Vector3 center = support + load * new Vector3(0, diameter * 0.41f + 0.15f, 0.03f);
-        stone.SetPositionAndRotation(Vector3.Lerp(pickup, center, grip), Quaternion.Slerp(pickupRotation, load, grip));
+        Vector3 offset = new Vector3(0, diameter * 0.41f + 0.15f, 0.03f);
+        // Hai cổ tay tìm tới điểm đỡ cố định trên đá. Chỉ sau tiếp xúc mới đổi sang mốc vai.
+        load = Quaternion.Slerp(pickupRotation, load, release);
+        support = Vector3.Lerp(pickup - pickupRotation * offset, support, release);
+        if (grasped) stone.SetPositionAndRotation(support + load * offset, load);
+        bool bothHands = reachTime >= 1f;
 
         for (int i = 0; i < 2; i++)
         {
             int side = i == 0 ? -1 : 1;
             // Bước chậm, gối hơi chùng. Dùng cùng pha với tiếng bước và rung camera.
             float swing = Mathf.Max(0f, -side * Mathf.Sin(f.bobPhase)) * walkAmount;
-            float knee = 14f + 16f * (1f - raised) + 10f * swing + 3f * settle;
+            float knee = 14f + 12f * (1f - release) + 16f * (1f - raised) + 10f * swing + 3f * settle;
             float step = side * stride * 21f;
             Transform foot = rig.GetBoneTransform(HumanBodyBones.LeftFoot + i);
             Vector3 down = root.TransformDirection(new Vector3(0.055f * side, -1, 0));
@@ -357,11 +366,12 @@ class TitanFormVisual
             Aim(legBones[i + 2], foot, Quaternion.AngleAxis(knee - step, root.right) * down, grip);
             Aim(foot, rig.GetBoneTransform(HumanBodyBones.LeftToes + i), root.TransformDirection(new Vector3(0.12f * side, -0.65f, 1)), grip);
 
-            SupportHand(rig, i, side, support, load, grip, back);
+            bothHands &= SupportHand(rig, i, side, support, load, grip, back);
         }
+        if (bothHands) grasped = true;
     }
 
-    void SupportHand(Animator rig, int i, int side, Vector3 support, Quaternion load, float grip, float back)
+    bool SupportHand(Animator rig, int i, int side, Vector3 support, Quaternion load, float grip, float back)
     {
         Transform upper = armBones[i], elbow = armBones[i + 2];
         Transform hand = rig.GetBoneTransform(HumanBodyBones.LeftHand + i);
@@ -398,6 +408,7 @@ class TitanFormVisual
                 joint = next;
             }
         }
+        return (hand.position - wrist).sqrMagnitude < 0.08f * 0.08f;
     }
 
     static void Aim(Transform bone, Transform child, Vector3 direction, float weight)

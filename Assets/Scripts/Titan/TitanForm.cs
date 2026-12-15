@@ -564,7 +564,8 @@ public class TitanForm : MonoBehaviour
     }
 
     // ================= ĐIỀU KHIỂN TITAN =================
-    Vector3 carryTarget;
+    Vector3 carryTarget, pickupPoint;
+    internal bool ApproachingRock { get; private set; }
     internal float carryBalance;
     bool carryPaused;
     public float carrySpeed = 1.8f;
@@ -578,10 +579,13 @@ public class TitanForm : MonoBehaviour
         if (state == State.Titan) stateTimer = titanTotal;
     }
 
-    public bool BeginCarry(Vector3 target)
+    public bool BeginCarry(Vector3 target, Vector3 pickup)
     {
         if (state != State.Titan) return false;
+        if (!controller.isGrounded) return false;
         carryTarget = target;
+        pickupPoint = pickup;
+        ApproachingRock = true;
         carryBalance = 0f;
         carryPaused = false;
         CarryForwardHeld = false;
@@ -612,6 +616,7 @@ public class TitanForm : MonoBehaviour
     public void EndCarry()
     {
         visual.ReleaseRock();
+        ApproachingRock = false;
         IsCarryingRock = false;
         CarryForwardHeld = false;
         carryPaused = false;
@@ -630,9 +635,19 @@ public class TitanForm : MonoBehaviour
             odm.Yaw = transform.eulerAngles.y;
         }
 
-        CarryForwardHeld = !carryPaused && (GameInput.GetKey(KeyCode.W) || GameInput.GetKey(KeyCode.UpArrow));
+        Vector3 step = Vector3.ProjectOnPlane(pickupPoint - transform.position, Vector3.up);
+        if (ApproachingRock && step.sqrMagnitude < 0.0025f && controller.isGrounded &&
+            Vector3.Angle(transform.forward, toTarget) < 1f)
+        {
+            ApproachingRock = false;
+            velocity = Vector3.zero;
+        }
+        CarryForwardHeld = !ApproachingRock && !visual.PickingUp && !carryPaused && (GameInput.GetKey(KeyCode.W) || GameInput.GetKey(KeyCode.UpArrow));
         Vector3 flat = new Vector3(velocity.x, 0f, velocity.z);
-        flat = Vector3.MoveTowards(flat, CarryForwardHeld ? transform.forward * carrySpeed : Vector3.zero, 4f * dt);
+        if (ApproachingRock)
+            flat = Vector3.ClampMagnitude(step / Mathf.Max(dt, 0.001f), carrySpeed);
+        else
+            flat = Vector3.MoveTowards(flat, CarryForwardHeld ? transform.forward * carrySpeed : Vector3.zero, 4f * dt);
         velocity.x = flat.x;
         velocity.z = flat.z;
 

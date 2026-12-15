@@ -1151,6 +1151,16 @@ public class Titan : MonoBehaviour
     // ================= SÁT THƯƠNG =================
     Vector3? attackerPos; // chỗ người chém đứng ở đòn gần nhất; null = không phải đòn chém
 
+    internal bool IsMeshyBoss => def?.name == "MeshyGluttonousTitan";
+
+    // Giới hạn chỉ áp dụng cho kiếm. Đòn Titan và sát thương nhiệm vụ vẫn đi qua Damage.
+    internal void SwordBodyHit(float bossDamage, Vector3 from)
+    {
+        if (IsMeshyBoss) { Damage(bossDamage, from); return; }
+        if (IsDead || health.Current <= 1f) return;
+        Damage(Mathf.Min(health.maxHealth * 0.05f, health.Current - 1f), from);
+    }
+
     public void Damage(float amount, Vector3? from = null)
     {
         attackerPos = from;
