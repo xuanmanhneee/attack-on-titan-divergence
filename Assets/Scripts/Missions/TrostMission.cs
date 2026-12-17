@@ -22,12 +22,14 @@ public class TrostMission : MonoBehaviour
     public int reinforceTitans = 6;
     const string ReinforcementBoss = "MeshyGluttonousTitan";
     public float phaseDelay = 4f;
-    public float minSpawnDistance = 90f;
+    public float minSpawnDistance = 90f;    public float breachSpawnInterval = 2.2f;
+    public float breachOutsideOffset = 22f;
+
 
     [Header("Bê đá")]
     public float pickupRadius = 12f;
-    public float gateRadius = 12f;
-    public float rockDiameter = 11f;
+    public float gateRadius = 15f;
+    public float rockDiameter = 16f;
     public float balanceForce = 1.25f;
     public float driftAcceleration = 0.7f;
     public float movingDrift = 0.8f;
@@ -63,17 +65,28 @@ public class TrostMission : MonoBehaviour
     Vector3 carryStart;
     bool resetting;
     bool finishing;
-    bool rockDropped;
+    bool rockDropped;    int pendingReinforcements;
+    Coroutine reinforceRoutine;
 
-    class Depot { public Vector3 pos; public float stock; }
+
+    class Depot
+    {
+        public Vector3 pos;
+        public float stock;
+        public GameObject visualRoot;
+        public Material discMat;
+        public Material auraMat;
+        public Material beamMat;
+        public LineRenderer ring;
+        public Light glowLight;
+    }
     readonly List<Depot> depots = new List<Depot>();
 
     public void Init(GameManager manager, ODMController player, PlayerCombat pc, TrostMap trostMap)
     {
         gm = manager; odm = player; combat = pc; map = trostMap;
         form = odm.GetComponent<TitanForm>();
-        depots.Clear();
-        foreach (var p in map.depots) depots.Add(new Depot { pos = p, stock = depotStock });
+        BuildDepots();
 
         SubscribeTitanEvents();
         CreateRock();
@@ -84,7 +97,12 @@ public class TrostMission : MonoBehaviour
     }
 
     void OnEnable() { SubscribeTitanEvents(); }
-    void OnDisable() { Titan.Killed -= OnKilled; }
+    void OnDisable()
+    {
+        Titan.Killed -= OnKilled;
+        if (reinforceRoutine != null) { StopCoroutine(reinforceRoutine); reinforceRoutine = null; }
+        pendingReinforcements = 0;
+    }
 
     void SubscribeTitanEvents()
     {
@@ -105,9 +123,7 @@ public class TrostMission : MonoBehaviour
             if (authored != null)
             {
                 map = authored.CreateRuntimeMap(odm.transform.position);
-                depots.Clear();
-                foreach (Vector3 position in map.depots)
-                    depots.Add(new Depot { pos = position, stock = depotStock });
+                BuildDepots();
                 SubscribeTitanEvents();
                 Debug.Log("[TrostMission] Restored runtime map references after script reload.", this);
             }
@@ -162,19 +178,118 @@ public class TrostMission : MonoBehaviour
 
     void SpawnReinforcements()
     {
+        if (reinforceRoutine != null) StopCoroutine(reinforceRoutine);
+        reinforceRoutine = StartCoroutine(SpawnReinforcementsRoutine());
+    }
+
+    List<Vector3> PickDispersePoints(int count, Vector3 inward, Vector3 right)
+    {
+        var result = new List<Vector3>(count);
+        if (count <= 0) return result;
+
+        var candidates = new List<Vector3>();
+        foreach (var ip in map.intersections)
+        {
+            Vector3 rel = ip - map.sealPoint;
+            rel.y = 0f;
+            float forward = Vector3.Dot(rel, inward);
+            if (forward < 35f || forward > 260f) continue;
+            candidates.Add(ip);
+        }
+        if (candidates.Count == 0) candidates.AddRange(map.intersections);
+
+        var used = new HashSet<int>();
+        for (int i = 0; i < count; i++)
+        {
+            float t = count == 1 ? 0.5f : (float)i / (count - 1);
+            float targetAngle = Mathf.Lerp(-70f, 70f, t);
+            float idealDepth = Mathf.Lerp(95f, 170f, (i % 2 == 0) ? 0.25f : 0.85f);
+
+            int bestIdx = -1;
+            float bestScore = float.MaxValue;
+            for (int c = 0; c < candidates.Count; c++)
+            {
+                if (used.Contains(c)) continue;
+                Vector3 rel = candidates[c] - map.sealPoint;
+                rel.y = 0f;
+                float forward = Vector3.Dot(rel, inward);
+                float side = Vector3.Dot(rel, right);
+                float angle = Mathf.Atan2(side, Mathf.Max(1f, forward)) * Mathf.Rad2Deg;
+                float score = Mathf.Abs(angle - targetAngle) * 2.2f + Mathf.Abs(rel.magnitude - idealDepth) * 0.35f;
+                if (score < bestScore) { bestScore = score; bestIdx = c; }
+            }
+
+            Vector3 chosen;
+            if (bestIdx >= 0)
+            {
+                used.Add(bestIdx);
+                chosen = candidates[bestIdx];
+            }
+            else
+            {
+                Vector3 dir = Quaternion.Euler(0f, targetAngle, 0f) * inward;
+                chosen = map.sealPoint + dir * idealDepth;
+            }
+            chosen.y = map.GroundAt(chosen);
+            result.Add(chosen);
+        }
+
+        // Xáo trộn thứ tự các hướng để titan rẽ trái/phải/giữa tự nhiên thay vì lần lượt từ trái sang phải.
+        for (int i = result.Count - 1; i > 0; i--)
+        {
+            int r = Random.Range(0, i + 1);
+            (result[i], result[r]) = (result[r], result[i]);
+        }
+        return result;
+    }
+
+    IEnumerator SpawnReinforcementsRoutine()
+    {
+        Vector3 inward = map.sealPoint - map.gate;
+        inward.y = 0f;
+        inward = inward.sqrMagnitude > 0.01f ? inward.normalized : Vector3.back;
+        Vector3 right = Vector3.Cross(Vector3.up, inward).normalized;
+
+        var dispersePoints = PickDispersePoints(reinforceTitans, inward, right);
         var abnormal = TitanModels.Get(ReinforcementBoss);
+        pendingReinforcements = reinforceTitans;
+
         for (int i = 0; i < reinforceTitans; i++)
         {
+            if (i > 0)
+            {
+                float wait = breachSpawnInterval;
+                while (wait > 0f)
+                {
+                    if (gm != null && gm.Current == GameManager.State.Playing) wait -= Time.deltaTime;
+                    yield return null;
+                }
+            }
+
+            float lateral = ((i % 3) - 1) * 2.5f;
+            Vector3 spawnPos = map.gate - inward * breachOutsideOffset + right * lateral;
+            spawnPos.y = map.GroundAt(spawnPos);
+
+            Vector3 entryPos = map.sealPoint + right * (lateral * 1.4f);
+            entryPos.y = map.GroundAt(entryPos);
+
+            Vector3 dispersePos = i < dispersePoints.Count ? dispersePoints[i] : GatePoint();
+
             bool boss = (i == 0 && abnormal != null);
-            Spawn(GatePoint(), boss ? abnormal : TitanModels.PickRandom(), boss ? 15f : Random.Range(9f, 15f));
+            Titan t = Spawn(spawnPos, boss ? abnormal : TitanModels.PickRandom(), boss ? 15f : Random.Range(9f, 15f));
+            t.SetBreachRoute(new[] { entryPos, dispersePos }, home: dispersePos);
+            pendingReinforcements = Mathf.Max(0, pendingReinforcements - 1);
         }
+
+        reinforceRoutine = null;
     }
+
 
     // ================= TIẾN TRÌNH =================
     void OnKilled(Titan t)
     {
         if (Current == Phase.Done) return;
-        int left = Titan.All.Count;
+        int left = Titan.All.Count + pendingReinforcements;
         if (left > 0) gm.Say("Còn " + left + " titan");
     }
 
@@ -197,9 +312,10 @@ public class TrostMission : MonoBehaviour
                 break;
 
             case Phase.Reinforce:
-                ObjectiveText = "2/3  Hạ gục đợt titan tràn qua cổng (còn " + Titan.All.Count + ")";
+                int reinforceLeft = waiting ? reinforceTitans : Titan.All.Count + pendingReinforcements;
+                ObjectiveText = "2/3  Hạ gục đợt titan tràn qua cổng (còn " + reinforceLeft + ")";
                 if (waiting) { delayTimer -= dt; if (delayTimer <= 0f) { waiting = false; SpawnReinforcements(); } }
-                else if (Titan.All.Count == 0) Advance(Phase.Approach, "Hoá Titan và tới tảng đá!");
+                else if (reinforceLeft == 0) Advance(Phase.Approach, "Hoá Titan và tới tảng đá!");
                 break;
 
             case Phase.Approach:
@@ -389,6 +505,188 @@ public class TrostMission : MonoBehaviour
     }
 
     // ================= TIẾP TẾ =================
+    void BuildDepots()
+    {
+        foreach (var old in depots)
+            if (old.visualRoot != null) Destroy(old.visualRoot);
+        depots.Clear();
+        foreach (var p in map.depots)
+        {
+            var dep = new Depot { pos = p, stock = depotStock };
+            CreateDepotVisual(dep);
+            depots.Add(dep);
+        }
+    }
+
+    void OnDestroy()
+    {
+        foreach (var dep in depots)
+            if (dep.visualRoot != null) Destroy(dep.visualRoot);
+    }
+
+    static Material CreateGlowMaterial(Color color, bool doubleSided = true)
+    {
+        Shader sh = Shader.Find("Universal Render Pipeline/Particles/Unlit");
+        if (sh == null) sh = Shader.Find("Sprites/Default");
+        if (sh == null) sh = Shader.Find("Universal Render Pipeline/Unlit");
+        var mat = new Material(sh);
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", color);
+        if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f);
+        if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 2f); // Additive
+        if (mat.HasProperty("_SrcBlend")) mat.SetFloat("_SrcBlend", (float)UnityEngine.Rendering.BlendMode.SrcAlpha);
+        if (mat.HasProperty("_DstBlend")) mat.SetFloat("_DstBlend", (float)UnityEngine.Rendering.BlendMode.One);
+        if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 0f);
+        if (mat.HasProperty("_Cull")) mat.SetFloat("_Cull", doubleSided ? 0f : 2f);
+        mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        mat.EnableKeyword("_BLENDMODE_ADD");
+        mat.renderQueue = 3000;
+        return mat;
+    }
+
+    static Mesh CreateOpenCylinderMesh(float bottomRadius, float topRadius, float height, int segments)
+    {
+        var mesh = new Mesh { name = "SupplyAuraCylinder" };
+        int vertsPerRing = segments + 1;
+        var verts = new Vector3[vertsPerRing * 2];
+        var colors = new Color[vertsPerRing * 2];
+        var tris = new int[segments * 6];
+
+        for (int i = 0; i <= segments; i++)
+        {
+            float ang = (float)i / segments * Mathf.PI * 2f;
+            float cos = Mathf.Cos(ang), sin = Mathf.Sin(ang);
+            verts[i] = new Vector3(cos * bottomRadius, 0f, sin * bottomRadius);
+            verts[vertsPerRing + i] = new Vector3(cos * topRadius, height, sin * topRadius);
+            colors[i] = new Color(1f, 1f, 1f, 1f);
+            colors[vertsPerRing + i] = new Color(1f, 1f, 1f, 0f);
+        }
+        int ti = 0;
+        for (int i = 0; i < segments; i++)
+        {
+            int b0 = i, b1 = i + 1;
+            int t0 = vertsPerRing + i, t1 = vertsPerRing + i + 1;
+            tris[ti++] = b0; tris[ti++] = t0; tris[ti++] = b1;
+            tris[ti++] = b1; tris[ti++] = t0; tris[ti++] = t1;
+        }
+        mesh.vertices = verts;
+        mesh.colors = colors;
+        mesh.triangles = tris;
+        mesh.RecalculateNormals();
+        mesh.RecalculateBounds();
+        return mesh;
+    }
+
+    void CreateDepotVisual(Depot dep)
+    {
+        var root = new GameObject("SupplyZoneVisual");
+        root.transform.SetParent(map.root != null ? map.root.transform : null, true);
+        root.transform.position = dep.pos;
+        dep.visualRoot = root;
+
+        Color baseCol = new Color(0.2f, 1f, 0.62f, 1f);
+
+        // 1) Đĩa sáng mờ trên mặt sàn phủ đúng bán kính tiếp tế
+        var disc = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        disc.name = "SupplyDisc";
+        disc.transform.SetParent(root.transform, false);
+        disc.transform.localPosition = new Vector3(0f, 0.08f, 0f);
+        disc.transform.localScale = new Vector3(depotRadius * 2f, 0.04f, depotRadius * 2f);
+        Destroy(disc.GetComponent<Collider>());
+        dep.discMat = CreateGlowMaterial(new Color(baseCol.r, baseCol.g, baseCol.b, 0.22f));
+        var discMr = disc.GetComponent<MeshRenderer>();
+        discMr.sharedMaterial = dep.discMat;
+        discMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        discMr.receiveShadows = false;
+
+        // 2) Viền vòng sáng rõ ranh giới vùng tiếp tế
+        var ringGo = new GameObject("SupplyRing");
+        ringGo.transform.SetParent(root.transform, false);
+        var lr = ringGo.AddComponent<LineRenderer>();
+        lr.useWorldSpace = false;
+        lr.loop = true;
+        lr.widthMultiplier = 0.42f;
+        lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        lr.receiveShadows = false;
+        lr.material = CreateGlowMaterial(new Color(0.4f, 1f, 0.72f, 0.95f));
+        const int ringSegs = 48;
+        lr.positionCount = ringSegs;
+        for (int i = 0; i < ringSegs; i++)
+        {
+            float a = (float)i / ringSegs * Mathf.PI * 2f;
+            lr.SetPosition(i, new Vector3(Mathf.Cos(a) * depotRadius, 0.2f, Mathf.Sin(a) * depotRadius));
+        }
+        dep.ring = lr;
+
+        // 3) Màn hào quang dựng quanh viền vùng (mờ dần lên trên)
+        var aura = new GameObject("SupplyAura");
+        aura.transform.SetParent(root.transform, false);
+        aura.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+        aura.AddComponent<MeshFilter>().sharedMesh = CreateOpenCylinderMesh(depotRadius, depotRadius * 1.03f, 6f, 40);
+        dep.auraMat = CreateGlowMaterial(new Color(baseCol.r, baseCol.g, baseCol.b, 0.34f));
+        var auraMr = aura.AddComponent<MeshRenderer>();
+        auraMr.sharedMaterial = dep.auraMat;
+        auraMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        auraMr.receiveShadows = false;
+
+        // 4) Cột sáng cao để định vị khu tiếp tế từ xa trên toàn map
+        var beam = new GameObject("SupplyBeacon");
+        beam.transform.SetParent(root.transform, false);
+        beam.transform.localPosition = new Vector3(0f, 0.1f, 0f);
+        beam.AddComponent<MeshFilter>().sharedMesh = CreateOpenCylinderMesh(1.1f, 2.2f, 80f, 20);
+        dep.beamMat = CreateGlowMaterial(new Color(0.35f, 1f, 0.72f, 0.28f));
+        var beamMr = beam.AddComponent<MeshRenderer>();
+        beamMr.sharedMaterial = dep.beamMat;
+        beamMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        beamMr.receiveShadows = false;
+
+        // 5) Đèn điểm chiếu sáng nhẹ quanh khu tiếp tế
+        var lightGo = new GameObject("SupplyLight");
+        lightGo.transform.SetParent(root.transform, false);
+        lightGo.transform.localPosition = new Vector3(0f, 3.5f, 0f);
+        var lt = lightGo.AddComponent<Light>();
+        lt.type = LightType.Point;
+        lt.color = new Color(0.28f, 1f, 0.65f);
+        lt.range = depotRadius * 2.4f;
+        lt.intensity = 4.5f;
+        dep.glowLight = lt;
+    }
+
+    static void SetGlowColor(Material mat, Color col)
+    {
+        if (mat == null) return;
+        if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+        if (mat.HasProperty("_Color")) mat.SetColor("_Color", col);
+    }
+
+    void UpdateDepotVisual(Depot dep, bool near)
+    {
+        if (dep.visualRoot == null) return;
+        bool visible = Current != Phase.Carry;
+        if (dep.visualRoot.activeSelf != visible) dep.visualRoot.SetActive(visible);
+        if (!visible) return;
+
+        float stockRatio = Mathf.Clamp01(dep.stock / Mathf.Max(1f, depotStock));
+        float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (near ? 6f : 2.2f));
+        Color tint = Color.Lerp(new Color(1f, 0.75f, 0.2f), new Color(0.22f, 1f, 0.62f), stockRatio);
+        float boost = near ? 1.55f : 1f;
+
+        SetGlowColor(dep.discMat, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01((0.18f + 0.08f * pulse) * boost)));
+        SetGlowColor(dep.auraMat, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01((0.28f + 0.14f * pulse) * boost)));
+        SetGlowColor(dep.beamMat, new Color(tint.r, tint.g, tint.b, Mathf.Clamp01((0.22f + 0.10f * pulse) * (near ? 1.3f : 1f))));
+        if (dep.ring != null)
+        {
+            Color ringCol = new Color(tint.r, tint.g, tint.b, Mathf.Clamp01((0.75f + 0.25f * pulse) * boost));
+            dep.ring.startColor = dep.ring.endColor = ringCol;
+            dep.ring.widthMultiplier = near ? 0.55f : 0.4f;
+        }
+        if (dep.glowLight != null)
+        {
+            dep.glowLight.color = tint;
+            dep.glowLight.intensity = (3.8f + 1.4f * pulse) * (near ? 1.8f : 1f);
+        }
+    }
+
     void UpdateDepots(float dt)
     {
         foreach (var dep in depots)
@@ -397,6 +695,7 @@ public class TrostMission : MonoBehaviour
 
             Vector3 d = odm.transform.position - dep.pos; d.y = 0f;
             bool near = d.magnitude <= depotRadius && Mathf.Abs(odm.transform.position.y - dep.pos.y) < 30f;
+            UpdateDepotVisual(dep, near);
             if (!near) continue;
 
             float need = (1f - odm.GasNormalized) * odm.maxGas;

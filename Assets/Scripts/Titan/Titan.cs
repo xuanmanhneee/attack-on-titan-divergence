@@ -74,7 +74,7 @@ public class Titan : MonoBehaviour
     public float Height => 10f * k;
     public float HealthNormalized => health != null ? health.Normalized : 0f;
 
-    enum State { Wander, Chase, Windup, Recover, Dead, NapeGuard }
+    enum State { Wander, Chase, Windup, Recover, Dead, NapeGuard, Breach }
 
     Health health;
     Transform target;
@@ -82,7 +82,14 @@ public class Titan : MonoBehaviour
     float k = 1f; // hệ số kích thước (mô hình gốc cao 10m)
     State state = State.Wander;
     float stateTimer;
-    Vector3 wanderPoint;
+    Vector3 wanderPoint;    Vector3[] route;
+    int routeIndex;
+    float routeTimer;
+    float routeSpeed;
+    bool ignoreFieldWhileRouting;
+    bool hasHomePoint;
+    Vector3 homePoint;
+
     Vector3 lastKnownPos;
     float lureTimer;
     float lostSightTimer;
@@ -175,7 +182,7 @@ public class Titan : MonoBehaviour
     {
         foreach (Titan t in All)
         {
-            if (t == null || t.IsDead || t.state == State.Windup || t.state == State.Recover || t.state == State.NapeGuard) continue;
+            if (t == null || t.IsDead || t.state == State.Windup || t.state == State.Recover || t.state == State.NapeGuard || (t.state == State.Breach && t.ignoreFieldWhileRouting)) continue;
             Vector3 d = pos - t.transform.position; d.y = 0f;
             if (d.magnitude > t.lureRange) continue;
             t.state = State.Chase;
@@ -222,7 +229,8 @@ public class Titan : MonoBehaviour
             case State.Chase: UpdateChase(dist, inArmHeight, dt); break;
             case State.Windup: UpdateWindup(dt); break;
             case State.Recover: UpdateRecover(dt); break;
-            case State.NapeGuard: UpdateGuard(dt); break;
+            case State.NapeGuard: UpdateGuard(dt); break;            case State.Breach: UpdateBreach(dist, dt); break;
+
         }
 
         if (!moving) pace = 0f;
@@ -244,6 +252,80 @@ public class Titan : MonoBehaviour
                   (feet != null ? ", dịch chân=" + feet.Shift.ToString("F2") : ", không có Humanoid"));
     }
 
+    // Cho titan đi qua lỗ hổng theo các mốc waypoints rồi tản ra khu vực riêng (home).
+    public void SetBreachRoute(Vector3[] waypoints, float speed = -1f, Vector3? home = null)
+    {
+        if (waypoints == null || waypoints.Length == 0) return;
+        route = waypoints;
+        routeIndex = 0;
+        routeTimer = 0f;
+        routeSpeed = speed > 0f ? speed : Mathf.Max(walkSpeed * 2.4f, runSpeed * 0.42f);
+        ignoreFieldWhileRouting = true;
+        state = State.Breach;
+        if (home.HasValue) { hasHomePoint = true; homePoint = home.Value; }
+
+        Vector3 firstDir = waypoints[0] - transform.position;
+        firstDir.y = 0f;
+        if (firstDir.sqrMagnitude > 0.01f)
+            transform.rotation = Quaternion.LookRotation(firstDir.normalized, Vector3.up);
+    }
+
+    void UpdateBreach(float dist, float dt)
+    {
+        if (route == null || routeIndex >= route.Length)
+        {
+            ignoreFieldWhileRouting = false;
+            state = State.Wander;
+            wanderTimer = 0f;
+            return;
+        }
+
+        // Sau khi qua lỗ hổng (mốc 0), titan trở lại trong Field và có thể phát hiện/đuổi người chơi bình thường.
+        if (routeIndex > 0)
+        {
+            ignoreFieldWhileRouting = false;
+            if ((CanSense(dist) || FeelsHook(dist) || (Heavy && ThreatensNape(dist))) &&
+                (dist < senseRange || ChaserCount(this) < maxChasers))
+            {
+                state = State.Chase;
+                lostSightTimer = 0f;
+                lastKnownPos = target.position;
+                return;
+            }
+        }
+        else if (dist < senseRange)
+        {
+            ignoreFieldWhileRouting = false;
+            state = State.Chase;
+            lostSightTimer = 0f;
+            lastKnownPos = target.position;
+            return;
+        }
+
+        Vector3 goal = route[routeIndex];
+        Vector3 toGoal = goal - transform.position;
+        toGoal.y = 0f;
+        routeTimer += dt;
+        float arriveDist = routeIndex == 0 ? 6f : 8f;
+        if (toGoal.magnitude < arriveDist || routeTimer > 18f)
+        {
+            routeIndex++;
+            routeTimer = 0f;
+            if (routeIndex >= route.Length)
+            {
+                ignoreFieldWhileRouting = false;
+                state = State.Wander;
+                wanderTimer = 0f;
+                return;
+            }
+            goal = route[routeIndex];
+        }
+
+        MoveToward(goal, routeSpeed, dt);
+        SetArms(0f);
+    }
+
+
     void UpdateWander(float dist, float dt)
     {
         if ((CanSense(dist) || FeelsHook(dist) || (Heavy && ThreatensNape(dist))) &&
@@ -258,9 +340,17 @@ public class Titan : MonoBehaviour
         Vector3 toPoint = wanderPoint - transform.position; toPoint.y = 0f;
         if (wanderTimer <= 0f || toPoint.magnitude < 2f)
         {
-            // Linh cảm: điểm đến luôn nằm quanh vị trí người chơi (lệch ngẫu nhiên), chưa phải đuổi thẳng
-            Vector2 r = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(instinctMinRadius, Mathf.Max(instinctMinRadius + 1f, instinctRadius));
-            wanderPoint = target.position + new Vector3(r.x, 0f, r.y);
+            if (hasHomePoint)
+            {
+                Vector2 r = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(10f, 35f);
+                wanderPoint = homePoint + new Vector3(r.x, 0f, r.y);
+            }
+            else
+            {
+                // Linh cảm: điểm đến luôn nằm quanh vị trí người chơi (lệch ngẫu nhiên), chưa phải đuổi thẳng
+                Vector2 r = UnityEngine.Random.insideUnitCircle.normalized * UnityEngine.Random.Range(instinctMinRadius, Mathf.Max(instinctMinRadius + 1f, instinctRadius));
+                wanderPoint = target.position + new Vector3(r.x, 0f, r.y);
+            }
             wanderTimer = UnityEngine.Random.Range(instinctInterval * 0.7f, instinctInterval * 1.3f);
         }
         MoveToward(wanderPoint, walkSpeed, dt);
@@ -952,6 +1042,7 @@ public class Titan : MonoBehaviour
     // Tách nhau: titan khác ở gần thì đẩy ra để không dồn thành một cục (tắt khi đã sát mục tiêu để còn đánh)
     Vector3 ApplySeparation(Vector3 dirN, float distToPoint)
     {
+        if (state == State.Breach && ignoreFieldWhileRouting) return dirN;
         if (distToPoint > 15f)
         {
             Vector3 push = Vector3.zero;
@@ -971,6 +1062,7 @@ public class Titan : MonoBehaviour
     // Né công trình: có nhà chắn phía trước thì trượt dọc theo mặt nhà
     Vector3 AvoidObstacles(Vector3 dirN)
     {
+        if (state == State.Breach && ignoreFieldWhileRouting) return dirN;
         if (ObstacleMask != 0)
         {
             Vector3 o = transform.position + Vector3.up * (3f * k);
@@ -986,6 +1078,7 @@ public class Titan : MonoBehaviour
 
     void ClampToField()
     {
+        if (ignoreFieldWhileRouting) return;
         if (HasField)
         {
             Vector3 fp = transform.position;
@@ -998,7 +1091,7 @@ public class Titan : MonoBehaviour
     bool TryMoveWithoutTunneling(Vector3 displacement, bool lunging = false)
     {
         if (displacement.sqrMagnitude < MinMoveSq) return false;
-        if (ObstacleMask == 0)
+        if (ObstacleMask == 0 || (state == State.Breach && ignoreFieldWhileRouting))
         {
             transform.position += displacement;
             return true;
@@ -1097,7 +1190,7 @@ public class Titan : MonoBehaviour
     {
         if (moving && motion == null)
         {
-            float speed = state == State.Chase ? runSpeed : walkSpeed;
+            float speed = state == State.Chase ? runSpeed : (state == State.Breach ? routeSpeed : walkSpeed);
             walkPhase += speed * dt * 0.9f / Mathf.Max(0.3f, k);
         }
 
