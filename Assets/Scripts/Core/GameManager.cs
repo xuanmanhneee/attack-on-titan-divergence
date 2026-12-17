@@ -7,7 +7,7 @@ using UnityEngine.SceneManagement;
 // Esc = pause. R (khi thắng/thua) hoặc nút "Chơi lại" = tải lại scene.
 public class GameManager : MonoBehaviour
 {
-    public enum State { Title, Loading, Playing, Paused, Won, Lost }
+    public enum State { Title, Loading, Cutscene, Playing, Paused, Won, Lost }
 
     public event System.EventHandler<OnGameEndedEventArgs> OnGameEnded;
     public class OnGameEndedEventArgs : System.EventArgs
@@ -166,8 +166,26 @@ public class GameManager : MonoBehaviour
         menu.SetBriefingReady();
         while (!menu.BriefingConfirmed) yield return null;
 
-        StartPlaying();
+        if (trostMission && mission != null && activeTrostMap != null) StartTrostIntroCutscene();
+        else StartPlaying();
     }
+
+    void StartTrostIntroCutscene()
+    {
+        Current = State.Cutscene;
+        Time.timeScale = 1f;
+        Time.fixedDeltaTime = 0.02f;
+        if (odm != null)
+        {
+            odm.enabled = false;
+            odm.EnsureMusicStarted();
+        }
+        Cursor.lockState = CursorLockMode.Locked;
+        Cursor.visible = false;
+        menu.Hide();
+        TrostIntroCutscene.Play(activeTrostMap, mission, cam, StartPlaying);
+    }
+
 
     void StartPlaying()
     {
@@ -222,7 +240,7 @@ public class GameManager : MonoBehaviour
         Physics.SyncTransforms(); // đăng ký collider nhà mới trước khi người chơi / titan quét vật lý
 
         mission = gameObject.AddComponent<TrostMission>();
-        mission.Init(this, odm, combat, map);
+        mission.Init(this, odm, combat, map, deferClearWave: true);
     }
 
     public void EndGame(bool won) { SetEnd(won ? State.Won : State.Lost); }

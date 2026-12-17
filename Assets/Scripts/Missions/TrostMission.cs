@@ -30,7 +30,8 @@ public class TrostMission : MonoBehaviour
     public float pickupRadius = 12f;
     public float gateRadius = 15f;
     public float rockDiameter = 16f;
-    public float balanceForce = 1.25f;
+    public float balanceForce = 1.25f;    public float balanceTapImpulse = 0.42f;
+
     public float driftAcceleration = 0.7f;
     public float movingDrift = 0.8f;
     public float stoppedDrift = 0.35f;
@@ -66,7 +67,10 @@ public class TrostMission : MonoBehaviour
     bool resetting;
     bool finishing;
     bool rockDropped;    int pendingReinforcements;
-    Coroutine reinforceRoutine;
+    Coroutine reinforceRoutine;    int pendingClearTitans;
+    Coroutine clearWaveRoutine;
+    bool clearWaveStarted;
+
 
 
     class Depot
@@ -82,7 +86,7 @@ public class TrostMission : MonoBehaviour
     }
     readonly List<Depot> depots = new List<Depot>();
 
-    public void Init(GameManager manager, ODMController player, PlayerCombat pc, TrostMap trostMap)
+    public void Init(GameManager manager, ODMController player, PlayerCombat pc, TrostMap trostMap, bool deferClearWave = false)
     {
         gm = manager; odm = player; combat = pc; map = trostMap;
         form = odm.GetComponent<TitanForm>();
@@ -90,17 +94,20 @@ public class TrostMission : MonoBehaviour
 
         SubscribeTitanEvents();
         CreateRock();
-        SpawnClearWave();
+        if (!deferClearWave) SpawnClearWave();
         foreach (var def in TitanModels.CustomTitans.Roster) TitanModels.Preload(def);
         if (reinforceTitans > 0) TitanModels.Preload(ReinforcementBoss);
-        gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
+        if (!deferClearWave)
+            gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
     }
 
     void OnEnable() { SubscribeTitanEvents(); }
     void OnDisable()
     {
         Titan.Killed -= OnKilled;
+        if (clearWaveRoutine != null) { StopCoroutine(clearWaveRoutine); clearWaveRoutine = null; }
         if (reinforceRoutine != null) { StopCoroutine(reinforceRoutine); reinforceRoutine = null; }
+        pendingClearTitans = 0;
         pendingReinforcements = 0;
     }
 
@@ -143,6 +150,7 @@ public class TrostMission : MonoBehaviour
 
     void SpawnClearWave()
     {
+        clearWaveStarted = true;
         var pts = new List<Vector3>(map.intersections);
         for (int i = pts.Count - 1; i > 0; i--) { int r = Random.Range(0, i + 1); (pts[i], pts[r]) = (pts[r], pts[i]); }
 
@@ -156,6 +164,61 @@ public class TrostMission : MonoBehaviour
             spawned++;
         }
     }
+
+    // Sinh đợt 1 tràn qua lỗ hổng trong cutscene mở đầu rồi tản ra nhiều hướng trong phố.
+    public void StartClearWaveThroughBreach(float interval = 1.1f)
+    {
+        if (clearWaveStarted) return;
+        clearWaveStarted = true;
+        if (clearWaveRoutine != null) StopCoroutine(clearWaveRoutine);
+        clearWaveRoutine = StartCoroutine(SpawnClearBreachRoutine(Mathf.Max(0.4f, interval)));
+    }
+
+    public void EnsureClearWaveStarted()
+    {
+        if (!clearWaveStarted) StartClearWaveThroughBreach(1.1f);
+    }
+
+    IEnumerator SpawnClearBreachRoutine(float interval)
+    {
+        Vector3 inward = map.sealPoint - map.gate;
+        inward.y = 0f;
+        inward = inward.sqrMagnitude > 0.01f ? inward.normalized : Vector3.back;
+        Vector3 right = Vector3.Cross(Vector3.up, inward).normalized;
+
+        var dispersePoints = PickDispersePoints(clearTitans, inward, right);
+        pendingClearTitans = clearTitans;
+
+        for (int i = 0; i < clearTitans; i++)
+        {
+            if (i > 0)
+            {
+                float wait = interval;
+                while (wait > 0f)
+                {
+                    if (gm != null && (gm.Current == GameManager.State.Playing || gm.Current == GameManager.State.Cutscene))
+                        wait -= Time.deltaTime;
+                    yield return null;
+                }
+            }
+
+            float lateral = ((i % 3) - 1) * 2.5f;
+            Vector3 spawnPos = map.gate - inward * breachOutsideOffset + right * lateral;
+            spawnPos.y = map.GroundAt(spawnPos);
+
+            Vector3 entryPos = map.sealPoint + right * (lateral * 1.4f);
+            entryPos.y = map.GroundAt(entryPos);
+
+            Vector3 dispersePos = i < dispersePoints.Count ? dispersePoints[i] : GatePoint();
+
+            Titan t = Spawn(spawnPos, TitanModels.PickRandom(), Random.Range(10f, 15f));
+            t.SetBreachRoute(new[] { entryPos, dispersePos }, home: dispersePos);
+            pendingClearTitans = Mathf.Max(0, pendingClearTitans - 1);
+        }
+
+        clearWaveRoutine = null;
+    }
+
 
     // Điểm sinh titan gần cổng: chọn ngã tư (luôn là đường trống) cách cổng 25–130 m, tuyệt đối không sinh trong nhà.
     Vector3 GatePoint()
@@ -289,7 +352,7 @@ public class TrostMission : MonoBehaviour
     void OnKilled(Titan t)
     {
         if (Current == Phase.Done) return;
-        int left = Titan.All.Count + pendingReinforcements;
+        int left = Titan.All.Count + pendingClearTitans + pendingReinforcements;
         if (left > 0) gm.Say("Còn " + left + " titan");
     }
 
@@ -307,8 +370,9 @@ public class TrostMission : MonoBehaviour
         switch (Current)
         {
             case Phase.Clear:
-                ObjectiveText = "1/3  Dọn sạch titan trong khu phố (còn " + Titan.All.Count + ")";
-                if (Titan.All.Count == 0) Advance(Phase.Reinforce, "Titan đang tràn qua lỗ hổng trên tường!");
+                int clearLeft = Titan.All.Count + pendingClearTitans;
+                ObjectiveText = "1/3  Dọn sạch titan trong khu phố (còn " + clearLeft + ")";
+                if (clearWaveStarted && clearLeft == 0) Advance(Phase.Reinforce, "Titan đang tràn qua lỗ hổng trên tường!");
                 break;
 
             case Phase.Reinforce:
@@ -366,7 +430,7 @@ public class TrostMission : MonoBehaviour
         Balance = balanceVelocity = outOfBalanceTime = 0f;
         PickNewDrift();
         rockCollider.enabled = false;
-        gm.Say("Giữ W để tiến, dùng A/D để giữ thăng bằng!");
+        gm.Say("Giữ W để tiến, nhấp A/D liên tục để giữ thăng bằng!");
     }
 
     void UpdateCarry(float dt)
@@ -380,9 +444,13 @@ public class TrostMission : MonoBehaviour
         if (driftTimer <= 0f) PickNewDrift();
         float target = driftTarget * (moving ? movingDrift : stoppedDrift);
         balanceVelocity = Mathf.MoveTowards(balanceVelocity, target, driftAcceleration * dt);
-        float steer = (GameInput.GetKey(KeyCode.D) || GameInput.GetKey(KeyCode.RightArrow) ? 1f : 0f)
-                    - (GameInput.GetKey(KeyCode.A) || GameInput.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-        balanceVelocity += steer * balanceForce * dt;
+        int tap = (GameInput.GetKeyDown(KeyCode.D) || GameInput.GetKeyDown(KeyCode.RightArrow) ? 1 : 0)
+                - (GameInput.GetKeyDown(KeyCode.A) || GameInput.GetKeyDown(KeyCode.LeftArrow) ? 1 : 0);
+        if (tap != 0)
+        {
+            if (balanceVelocity * tap < 0f) balanceVelocity *= 0.45f;
+            balanceVelocity = Mathf.Clamp(balanceVelocity + tap * balanceTapImpulse, -1.6f, 1.6f);
+        }
         if (!moving)
         {
             balanceVelocity = Mathf.MoveTowards(balanceVelocity, 0f, driftAcceleration * dt);

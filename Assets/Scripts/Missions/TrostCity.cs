@@ -49,7 +49,7 @@ public static class TrostCity
     const float Pitch = 64f, Block = 40f, StartZ = 58f;
     // Canon scale in metres: the Walls are 50 m high; Trost houses are mostly
     // three to six storeys, with occasional taller civic buildings.
-    const float WallHeight = 50f, WallThickness = 26f, GateWidth = 30f;
+    const float WallHeight = 50f, WallThickness = 26f, GateWidth = 16f;
 
     static readonly Color[] WallColors =
     {

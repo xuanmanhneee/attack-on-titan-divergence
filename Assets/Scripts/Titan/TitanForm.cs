@@ -764,8 +764,11 @@ public class TitanForm : MonoBehaviour
 
         if (flash > 0f) hud.Flash(new Color(1f, 0.95f, 0.7f), flash);
 
-        if (IsCarryingRock)
-            hud.SetBalanceBar(carryBalance, "W/↑: tiến    A/D hoặc ←/→: giữ thăng bằng");
+        bool balanceReady = IsCarryingRock && !ApproachingRock && (visual == null || !visual.PickingUp);
+        if (balanceReady)
+            hud.SetBalanceBar(carryBalance, "W/↑: tiến    Nhấp A/D hoặc ←/→ liên tục để giữ thăng bằng");
+        else if (IsCarryingRock)
+            hud.HideTitanBar();
         else if (state == State.Titan)
             hud.SetTitanBar(Mathf.Clamp01(stateTimer / titanTotal),
                 "TITAN  " + Mathf.CeilToInt(stateTimer) + "s   (G: trở lại người)", new Color(0.95f, 0.45f, 0.15f, 0.95f));

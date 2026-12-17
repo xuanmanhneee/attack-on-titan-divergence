@@ -321,16 +321,20 @@ public class ODMController : MonoBehaviour
         hooks.Init(this, hookLeft, hookRight);
         hooks.Fired += OnHookFired;
 
-        if (backgroundMusic != null)
-        {
-            Music = gameObject.AddComponent<BackgroundMusicPlayer>();
-            Music.clip = backgroundMusic;
-            Music.volume = backgroundMusicVolume;
-            Music.loopEnd = Mathf.Min(backgroundMusicLoopEnd, Mathf.Max(1f, backgroundMusic.length - 1f));
-            Music.loopFade = backgroundMusicLoopFade;
-            Music.returnOnRevert = backgroundMusicReturnOnRevert;
-        }
+        EnsureMusicStarted();
     }
+
+    public void EnsureMusicStarted()
+    {
+        if (Music != null || backgroundMusic == null) return;
+        Music = gameObject.AddComponent<BackgroundMusicPlayer>();
+        Music.clip = backgroundMusic;
+        Music.volume = backgroundMusicVolume;
+        Music.loopEnd = Mathf.Min(backgroundMusicLoopEnd, Mathf.Max(1f, backgroundMusic.length - 1f));
+        Music.loopFade = backgroundMusicLoopFade;
+        Music.returnOnRevert = backgroundMusicReturnOnRevert;
+    }
+
 
     void Update()
     {

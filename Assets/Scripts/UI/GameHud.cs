@@ -85,6 +85,21 @@ public class GameHud : MonoBehaviour
     bool visible;
     Sprite titanFillSprite;
     static Sprite balanceDotSprite;
+    static Sprite keycapSprite;
+    static Sprite triangleSprite;
+
+    // Giao diện minigame giữ thăng bằng (bập bênh + bi lăn + phím A/D ở giữa màn hình)
+    GameObject balanceRoot;
+    RectTransform balanceBeam;
+    RectTransform balanceBall;
+    Image balanceBallImage;
+    RectTransform keyLeftRt;
+    RectTransform keyRightRt;
+    Image keyLeftBg;
+    Image keyRightBg;
+    Text balanceHintText;    float keyLeftPulse;
+    float keyRightPulse;
+
 
     class Item
     {
@@ -188,6 +203,7 @@ public class GameHud : MonoBehaviour
     /// <summary>Hiện thanh Titan (hoá titan). Gọi mỗi khung khi cần hiện; thôi gọi hoặc gọi HideTitanBar thì ẩn.</summary>
     public void SetTitanBar(float fill, string text, Color color)
     {
+        if (balanceRoot != null && balanceRoot.activeSelf) balanceRoot.SetActive(false);
         if (titanBarRoot == null) return;
         if (!titanBarRoot.activeSelf) titanBarRoot.SetActive(true);
         titanBarFill.anchorMin = Vector2.zero;
@@ -201,38 +217,291 @@ public class GameHud : MonoBehaviour
 
     public void SetBalanceBar(float balance, string text)
     {
-        if (titanBarRoot == null) return;
-        if (!titanBarRoot.activeSelf) titanBarRoot.SetActive(true);
-        float x = Mathf.InverseLerp(-1f, 1f, Mathf.Clamp(balance, -1f, 1f));
-        titanBarFill.anchorMin = titanBarFill.anchorMax = new Vector2(x, 0.5f);
-        titanBarFill.anchoredPosition = Vector2.zero;
-        titanBarFill.sizeDelta = new Vector2(18f, 18f);
-        titanBarFillImage.sprite = BalanceDot();
-        titanBarFillImage.color = Mathf.Abs(balance) < 0.75f ? Ivory : Danger;
-        titanBarText.text = text;
+        if (titanBarRoot != null && titanBarRoot.activeSelf) titanBarRoot.SetActive(false);
+        EnsureBalanceUi();
+        if (balanceRoot == null) return;
+        if (!balanceRoot.activeSelf) balanceRoot.SetActive(true);
+
+        float clamped = Mathf.Clamp(balance, -1f, 1f);
+        // Nghiêng bập bênh theo độ lệch và cho hình tròn lăn ngay trên mặt thanh.
+        const float maxTiltDeg = 14f;
+        const float halfTravel = 215f;
+        const float ballRestY = 53f;
+        balanceBeam.localRotation = Quaternion.Euler(0f, 0f, -clamped * maxTiltDeg);
+        balanceBall.anchoredPosition = new Vector2(clamped * halfTravel, ballRestY);
+        balanceBallImage.color = Mathf.Abs(clamped) >= 0.8f
+            ? Color.Lerp(Color.white, new Color(1f, 0.35f, 0.3f, 1f), Mathf.PingPong(Time.time * 8f, 1f))
+            : Color.white;
+
+        if (GameInput.GetKeyDown(KeyCode.A) || GameInput.GetKeyDown(KeyCode.LeftArrow)) keyLeftPulse = 0.12f;
+        if (GameInput.GetKeyDown(KeyCode.D) || GameInput.GetKeyDown(KeyCode.RightArrow)) keyRightPulse = 0.12f;
+        keyLeftPulse = Mathf.Max(0f, keyLeftPulse - Time.unscaledDeltaTime);
+        keyRightPulse = Mathf.Max(0f, keyRightPulse - Time.unscaledDeltaTime);
+        bool leftTap = keyLeftPulse > 0f;
+        bool rightTap = keyRightPulse > 0f;
+        keyLeftRt.localScale = Vector3.one * (leftTap ? 0.90f : 1f);
+        keyRightRt.localScale = Vector3.one * (rightTap ? 0.90f : 1f);
+        keyLeftBg.color = leftTap ? new Color(0.84f, 0.93f, 1f, 1f) : Color.white;
+        keyRightBg.color = rightTap ? new Color(1f, 0.86f, 0.85f, 1f) : Color.white;
+
+        if (balanceHintText != null) balanceHintText.text = text;
+    }
+
+    void EnsureBalanceUi()
+    {
+        if (balanceRoot != null) return;
+        Transform parent = titanBarRoot != null ? titanBarRoot.transform.parent : transform;
+        Font uiFont = titanBarText != null ? titanBarText.font : Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+
+        Color blueAccent = new Color(0.16f, 0.49f, 0.72f, 1f);
+        Color redAccent = new Color(0.79f, 0.14f, 0.12f, 1f);
+        Color darkBorder = new Color(0.08f, 0.08f, 0.08f, 0.95f);
+
+        balanceRoot = new GameObject("BalanceMinigameUI", typeof(RectTransform));
+        var rootRt = (RectTransform)balanceRoot.transform;
+        rootRt.SetParent(parent, false);
+        rootRt.anchorMin = rootRt.anchorMax = new Vector2(0.5f, 0.5f);
+        rootRt.pivot = new Vector2(0.5f, 0.5f);
+        rootRt.anchoredPosition = Vector2.zero;
+        rootRt.sizeDelta = new Vector2(960f, 240f);
+
+        // Trụ tam giác đỡ bập bênh ở giữa
+        var fulcrum = new GameObject("Fulcrum", typeof(RectTransform), typeof(Image));
+        var fulcrumRt = (RectTransform)fulcrum.transform;
+        fulcrumRt.SetParent(rootRt, false);
+        fulcrumRt.anchorMin = fulcrumRt.anchorMax = new Vector2(0.5f, 0.5f);
+        fulcrumRt.anchoredPosition = new Vector2(0f, -34f);
+        fulcrumRt.sizeDelta = new Vector2(56f, 34f);
+        var fulcrumImg = fulcrum.GetComponent<Image>();
+        fulcrumImg.sprite = BalanceTriangle();
+        fulcrumImg.color = Color.white;
+        fulcrumImg.raycastTarget = false;
+
+        // Thanh bập bênh trắng lớn ở giữa
+        var beamGo = new GameObject("SeesawBeam", typeof(RectTransform), typeof(Image), typeof(Outline));
+        balanceBeam = (RectTransform)beamGo.transform;
+        balanceBeam.SetParent(rootRt, false);
+        balanceBeam.anchorMin = balanceBeam.anchorMax = new Vector2(0.5f, 0.5f);
+        balanceBeam.pivot = new Vector2(0.5f, 0.5f);
+        balanceBeam.anchoredPosition = Vector2.zero;
+        balanceBeam.sizeDelta = new Vector2(540f, 38f);
+        var beamImg = beamGo.GetComponent<Image>();
+        beamImg.color = Color.white;
+        beamImg.raycastTarget = false;
+        var beamOutline = beamGo.GetComponent<Outline>();
+        beamOutline.effectColor = darkBorder;
+        beamOutline.effectDistance = new Vector2(3f, -3f);
+
+        // Đầu trái màu xanh dương & đầu phải màu đỏ
+        CreateBeamCap(balanceBeam, "LeftCap", true, blueAccent);
+        CreateBeamCap(balanceBeam, "RightCap", false, redAccent);
+
+        // Hình tròn trắng lăn trên thanh bập bênh
+        var ballGo = new GameObject("RollingBall", typeof(RectTransform), typeof(Image), typeof(Shadow));
+        balanceBall = (RectTransform)ballGo.transform;
+        balanceBall.SetParent(balanceBeam, false);
+        balanceBall.anchorMin = balanceBall.anchorMax = new Vector2(0.5f, 0.5f);
+        balanceBall.pivot = new Vector2(0.5f, 0.5f);
+        balanceBall.sizeDelta = new Vector2(72f, 72f);
+        balanceBallImage = ballGo.GetComponent<Image>();
+        balanceBallImage.sprite = BalanceDot();
+        balanceBallImage.color = Color.white;
+        balanceBallImage.raycastTarget = false;
+        var ballShadow = ballGo.GetComponent<Shadow>();
+        ballShadow.effectColor = new Color(0f, 0f, 0f, 0.55f);
+        ballShadow.effectDistance = new Vector2(0f, -4f);
+
+        // Hai nút hướng dẫn A và D ở hai bên
+        CreateKeyGuide(rootRt, "KeyA", "A", -385f, blueAccent, darkBorder, uiFont, out keyLeftRt, out keyLeftBg);
+        CreateKeyGuide(rootRt, "KeyD", "D", 385f, redAccent, darkBorder, uiFont, out keyRightRt, out keyRightBg);
+
+        // Dòng hướng dẫn bên dưới
+        var hintGo = new GameObject("BalanceHint", typeof(RectTransform), typeof(Text), typeof(Outline));
+        var hintRt = (RectTransform)hintGo.transform;
+        hintRt.SetParent(rootRt, false);
+        hintRt.anchorMin = hintRt.anchorMax = new Vector2(0.5f, 0.5f);
+        hintRt.anchoredPosition = new Vector2(0f, -96f);
+        hintRt.sizeDelta = new Vector2(760f, 40f);
+        balanceHintText = hintGo.GetComponent<Text>();
+        balanceHintText.font = uiFont;
+        balanceHintText.fontSize = 24;
+        balanceHintText.fontStyle = FontStyle.Bold;
+        balanceHintText.alignment = TextAnchor.MiddleCenter;
+        balanceHintText.color = Color.white;
+        balanceHintText.raycastTarget = false;
+        var hintOutline = hintGo.GetComponent<Outline>();
+        hintOutline.effectColor = darkBorder;
+        hintOutline.effectDistance = new Vector2(2f, -2f);
+    }
+
+    static void CreateBeamCap(RectTransform beam, string name, bool left, Color color)
+    {
+        var cap = new GameObject(name, typeof(RectTransform), typeof(Image));
+        var rt = (RectTransform)cap.transform;
+        rt.SetParent(beam, false);
+        rt.anchorMin = new Vector2(left ? 0f : 1f, 0f);
+        rt.anchorMax = new Vector2(left ? 0f : 1f, 1f);
+        rt.pivot = new Vector2(left ? 0f : 1f, 0.5f);
+        rt.anchoredPosition = Vector2.zero;
+        rt.sizeDelta = new Vector2(42f, 0f);
+        var img = cap.GetComponent<Image>();
+        img.color = color;
+        img.raycastTarget = false;
+    }
+
+    static void CreateKeyGuide(RectTransform parent, string name, string label, float offsetX, Color accent, Color border, Font font, out RectTransform keyRt, out Image bgImage)
+    {
+        var go = new GameObject(name, typeof(RectTransform), typeof(Image));
+        keyRt = (RectTransform)go.transform;
+        keyRt.SetParent(parent, false);
+        keyRt.anchorMin = keyRt.anchorMax = new Vector2(0.5f, 0.5f);
+        keyRt.pivot = new Vector2(0.5f, 0.5f);
+        keyRt.anchoredPosition = new Vector2(offsetX, 6f);
+        keyRt.sizeDelta = new Vector2(108f, 124f);
+        bgImage = go.GetComponent<Image>();
+        bgImage.sprite = BalanceKeycap();
+        bgImage.color = Color.white;
+        bgImage.raycastTarget = false;
+
+        // Dải màu nhận diện (xanh cho A, đỏ cho D) ở đầu phím
+        var bar = new GameObject("Accent", typeof(RectTransform), typeof(Image));
+        var barRt = (RectTransform)bar.transform;
+        barRt.SetParent(keyRt, false);
+        barRt.anchorMin = new Vector2(0.12f, 0.77f);
+        barRt.anchorMax = new Vector2(0.88f, 0.90f);
+        barRt.offsetMin = barRt.offsetMax = Vector2.zero;
+        var barImg = bar.GetComponent<Image>();
+        barImg.color = accent;
+        barImg.raycastTarget = false;
+
+        // Chữ A / D lớn, đậm, rõ nét
+        var txtGo = new GameObject("Label", typeof(RectTransform), typeof(Text));
+        var txtRt = (RectTransform)txtGo.transform;
+        txtRt.SetParent(keyRt, false);
+        txtRt.anchorMin = new Vector2(0f, 0.24f);
+        txtRt.anchorMax = new Vector2(1f, 0.78f);
+        txtRt.offsetMin = txtRt.offsetMax = Vector2.zero;
+        var txt = txtGo.GetComponent<Text>();
+        txt.font = font;
+        txt.text = label;
+        txt.fontSize = 54;
+        txt.fontStyle = FontStyle.Bold;
+        txt.alignment = TextAnchor.MiddleCenter;
+        txt.color = border;
+        txt.raycastTarget = false;
+
+        // Mũi tên chỉ hướng ấn xuống ở đáy phím
+        var arrowGo = new GameObject("Arrow", typeof(RectTransform), typeof(Text));
+        var arrowRt = (RectTransform)arrowGo.transform;
+        arrowRt.SetParent(keyRt, false);
+        arrowRt.anchorMin = new Vector2(0f, 0.06f);
+        arrowRt.anchorMax = new Vector2(1f, 0.30f);
+        arrowRt.offsetMin = arrowRt.offsetMax = Vector2.zero;
+        var arrow = arrowGo.GetComponent<Text>();
+        arrow.font = font;
+        arrow.text = "↓";
+        arrow.fontSize = 28;
+        arrow.fontStyle = FontStyle.Bold;
+        arrow.alignment = TextAnchor.MiddleCenter;
+        arrow.color = border;
+        arrow.raycastTarget = false;
     }
 
     static Sprite BalanceDot()
     {
         if (balanceDotSprite != null) return balanceDotSprite;
-        const int size = 32;
+        const int size = 128;
         var texture = new Texture2D(size, size, TextureFormat.RGBA32, false) { name = "BalanceDot" };
         var pixels = new Color32[size * size];
-        float radius = size * 0.46f;
+        float outerR = size * 0.47f;
+        float innerR = size * 0.43f;
         Vector2 center = Vector2.one * (size - 1) * 0.5f;
         for (int y = 0; y < size; y++)
+        {
             for (int x = 0; x < size; x++)
-                pixels[y * size + x] = Vector2.Distance(new Vector2(x, y), center) <= radius
-                    ? new Color32(255, 255, 255, 255) : new Color32(255, 255, 255, 0);
+            {
+                float d = Vector2.Distance(new Vector2(x, y), center);
+                if (d <= innerR)
+                    pixels[y * size + x] = new Color32(255, 255, 255, 255);
+                else if (d <= outerR)
+                {
+                    float a = Mathf.Clamp01((outerR - d) / 1.5f);
+                    pixels[y * size + x] = new Color32(25, 25, 25, (byte)(a * 240f));
+                }
+                else
+                    pixels[y * size + x] = new Color32(255, 255, 255, 0);
+            }
+        }
         texture.SetPixels32(pixels);
         texture.Apply();
         balanceDotSprite = Sprite.Create(texture, new Rect(0f, 0f, size, size), Vector2.one * 0.5f, 100f);
         return balanceDotSprite;
     }
 
+    static Sprite BalanceKeycap()
+    {
+        if (keycapSprite != null) return keycapSprite;
+        const int w = 128, h = 148;
+        const float corner = 24f;
+        const float border = 6f;
+        var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "BalanceKeycap" };
+        var pixels = new Color32[w * h];
+        Vector2 half = new Vector2(w * 0.5f - corner - 1f, h * 0.5f - corner - 1f);
+        Vector2 mid = new Vector2((w - 1) * 0.5f, (h - 1) * 0.5f);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                Vector2 q = new Vector2(Mathf.Abs(x - mid.x), Mathf.Abs(y - mid.y)) - half;
+                float sdf = new Vector2(Mathf.Max(q.x, 0f), Mathf.Max(q.y, 0f)).magnitude + Mathf.Min(Mathf.Max(q.x, q.y), 0f) - corner;
+                if (sdf <= -border)
+                    pixels[y * w + x] = new Color32(255, 255, 255, 255);
+                else if (sdf <= 0f)
+                {
+                    float a = Mathf.Clamp01(-sdf / 1.5f);
+                    pixels[y * w + x] = new Color32(20, 20, 20, (byte)(a * 245f));
+                }
+                else
+                    pixels[y * w + x] = new Color32(255, 255, 255, 0);
+            }
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        keycapSprite = Sprite.Create(texture, new Rect(0f, 0f, w, h), Vector2.one * 0.5f, 100f);
+        return keycapSprite;
+    }
+
+    static Sprite BalanceTriangle()
+    {
+        if (triangleSprite != null) return triangleSprite;
+        const int w = 64, h = 40;
+        var texture = new Texture2D(w, h, TextureFormat.RGBA32, false) { name = "BalanceFulcrum" };
+        var pixels = new Color32[w * h];
+        for (int y = 0; y < h; y++)
+        {
+            float t = (float)y / (h - 1); // 0 ở đáy, 1 ở đỉnh
+            float halfW = (1f - t) * (w * 0.46f);
+            for (int x = 0; x < w; x++)
+            {
+                float dx = Mathf.Abs(x - (w - 1) * 0.5f);
+                if (dx <= halfW - 3f && y >= 3)
+                    pixels[y * w + x] = new Color32(255, 255, 255, 255);
+                else if (dx <= halfW)
+                    pixels[y * w + x] = new Color32(20, 20, 20, 240);
+                else
+                    pixels[y * w + x] = new Color32(255, 255, 255, 0);
+            }
+        }
+        texture.SetPixels32(pixels);
+        texture.Apply();
+        triangleSprite = Sprite.Create(texture, new Rect(0f, 0f, w, h), Vector2.one * 0.5f, 100f);
+        return triangleSprite;
+    }
+
     public void HideTitanBar()
     {
         if (titanBarRoot != null && titanBarRoot.activeSelf) titanBarRoot.SetActive(false);
+        if (balanceRoot != null && balanceRoot.activeSelf) balanceRoot.SetActive(false);
     }
 
     /// <summary>Loé cả màn hình. Gọi mỗi khung khi cần; nhiều nguồn cùng khung thì lấy nguồn mạnh nhất.</summary>
