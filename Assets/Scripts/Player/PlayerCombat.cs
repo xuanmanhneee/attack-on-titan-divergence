@@ -8,6 +8,8 @@ using UnityEngine;
 [RequireComponent(typeof(PlayerStamina))]
 public class PlayerCombat : MonoBehaviour
 {
+    const float NapeAimAssistMultiplier = 2f;
+
     [Header("Tầm và góc chém")]
     public float napeReach = 10f;
     public float bodyReach = 5f;
@@ -16,7 +18,7 @@ public class PlayerCombat : MonoBehaviour
     public float autoReach = 7f;
 
     [Header("Sát thương")]
-    [Tooltip("Sát thương thân của Meshy Boss. Titan thường mất 5% máu tối đa, còn ít nhất 1 HP.")]
+    [Tooltip("Sát thương thân của Meshy Boss. Titan thường mất 5% máu tối đa mỗi nhát chém.")]
     public float bodyDamage = 8f;
 
     [Header("Kiếm")]
@@ -83,11 +85,11 @@ public class PlayerCombat : MonoBehaviour
         if (!t || t.IsDead || !t.Nape || !odm || !odm.cameraTransform) return false;
         Transform cam = odm.cameraTransform;
         Vector3 to = t.Nape.position - cam.position;
-        float reach = auto ? autoReach : napeReach;
+        float reach = (auto ? autoReach : napeReach) * Mathf.Max(1f, t.Height / 10f);
         if (to.sqrMagnitude > reach * reach) return false;
         if (t.IsMeshyBoss) return auto || Vector3.Angle(cam.forward, to) <= slashAngle;
 
-        float radius = 0.5f * t.Nape.lossyScale.x;
+        float radius = 0.5f * t.Nape.lossyScale.x * NapeAimAssistMultiplier;
         if (Vector3.Dot(t.transform.forward, to) < -radius) return false;
         if (Mathf.Abs(to.y) > radius + t.Height * 0.10f) return false;
         if (auto) return true;

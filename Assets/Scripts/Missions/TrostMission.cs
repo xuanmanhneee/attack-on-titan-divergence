@@ -11,7 +11,7 @@ public class TrostMission : MonoBehaviour
 {
     public enum Phase { Clear, Reinforce, Approach, Carry, Done }
 
-    public struct Marker { public Vector3 pos; public string label; public Color color; }
+    public struct Marker { public Vector3 pos; public string label; public Color color; public bool isSupplyDepot; }
 
     public Phase Current { get; private set; } = Phase.Clear;
     public string ObjectiveText { get; private set; } = "";
@@ -78,12 +78,8 @@ public class TrostMission : MonoBehaviour
         SubscribeTitanEvents();
         CreateRock();
         SpawnClearWave();
-        // Pool add-on không nạp boss ở wave đầu. Đọc trước prefab (boss và các Titan add-on) trong màn chờ.
-        if (CustomTitans.Mode == EnemyMode.Titans)
-        {
-            foreach (var def in CustomTitans.Roster) TitanModels.Preload(def);
-            if (reinforceTitans > 0) TitanModels.Preload(ReinforcementBoss);
-        }
+        foreach (var def in TitanModels.CustomTitans.Roster) TitanModels.Preload(def);
+        if (reinforceTitans > 0) TitanModels.Preload(ReinforcementBoss);
         gm.Say("Trost: titan đã lọt vào khu phố! Gas cạn thì chạy tới cột sáng xanh để tiếp tế.");
     }
 
@@ -426,8 +422,7 @@ public class TrostMission : MonoBehaviour
         foreach (var dep in depots)
         {
             if (Current == Phase.Carry) break;
-            int pct = Mathf.RoundToInt(dep.stock / depotStock * 100f);
-            Markers.Add(new Marker { pos = dep.pos, label = "TIẾP TẾ " + pct + "%", color = new Color(0.3f, 1f, 0.6f) });
+            Markers.Add(new Marker { pos = dep.pos, label = "", color = new Color(0.3f, 1f, 0.6f), isSupplyDepot = true });
         }
         if (Current == Phase.Approach)
             Markers.Add(new Marker { pos = PickupPoint, label = "NHẤC ĐÁ", color = new Color(1f, 0.72f, 0.2f) });

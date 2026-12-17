@@ -306,7 +306,7 @@ static class TitanBuilder
         cap.direction = 1;
         cap.height = 10f;
         cap.radius = 1.3f;
-        cap.isTrigger = true;
+        cap.isTrigger = false;
         t.BodyColliders.Add(cap);
     }
 
@@ -329,7 +329,7 @@ static class TitanBuilder
             var cap = node.AddComponent<CapsuleCollider>();
             cap.radius = radius;
             cap.height = height;
-            cap.isTrigger = true;
+            cap.isTrigger = false;
             t.BodyColliders.Add(cap);
         }
 
@@ -460,7 +460,7 @@ static class TitanBuilder
         var col = go.GetComponent<Collider>();
         if (solid)
         {
-            col.isTrigger = true;
+            col.isTrigger = false;
             t.BodyColliders.Add(col);
         }
         else Object.Destroy(col);

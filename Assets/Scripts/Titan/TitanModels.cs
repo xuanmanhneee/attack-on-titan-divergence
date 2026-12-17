@@ -93,14 +93,17 @@ public static class TitanModels
             eyeFromHead = new Vector3(0f, 1f, 3f), // trong đầu, ngang gò má: nắm đấm vươn ra giữa khung hình
             hideInFirstPerson = new[] { "Hair", "Eyes", "Teeth" },
         },
-        // Titan vô tri dựng từ model zombie Quaternius (CC0), phóng to lên cỡ titan.
-        new TitanModelDef { name = "ZombieBasicTitan",   modelPath = "Titans/Zombies/Zombie_Basic",    fixedHeight = 1.76f, napeHeight = 0.78f, napeBack = 0.65f, healthMultiplier = 1f,    heightMultiplier = 1f,    spawnWeight = 4 },
-        new TitanModelDef { name = "ZombieChubbyTitan",  modelPath = "Titans/Zombies/Zombie_Chubby",   fixedHeight = 1.7f,  napeHeight = 0.74f, napeBack = 0.8f,  healthMultiplier = 1.35f, heightMultiplier = 0.9f,  spawnWeight = 2 },
-        new TitanModelDef { name = "ZombieArmTitan",     modelPath = "Titans/Zombies/Zombie_Arm",      fixedHeight = 1.8f,  napeHeight = 0.8f, napeBack = 0.65f, healthMultiplier = 1.1f,  heightMultiplier = 1.05f, spawnWeight = 2 },
-        new TitanModelDef { name = "ZombieRibcageTitan", modelPath = "Titans/Zombies/Zombie_Ribcage",  fixedHeight = 1.8f,  napeHeight = 0.83f, napeBack = 0.55f, healthMultiplier = 0.9f,  heightMultiplier = 1.1f,  spawnWeight = 1 },
     };
 
+    static readonly TitanModelDef[] spawnPool = BuildSpawnPool();
     static readonly Dictionary<string, bool> available = new Dictionary<string, bool>();
+
+    static TitanModelDef[] BuildSpawnPool()
+    {
+        var pool = new List<TitanModelDef>(All);
+        pool.AddRange(CustomTitans.Roster);
+        return pool.ToArray();
+    }
 
     static bool IsAvailable(TitanModelDef d)
     {
@@ -123,6 +126,53 @@ public static class TitanModels
                 Preload(d);
                 return;
             }
+    }
+
+    public static class CustomTitans
+    {
+            public static readonly TitanModelDef[] Roster =
+            {
+                new TitanModelDef
+                {
+                    name = "BasicTitan",
+                    modelPath = "Titans/Custom/Basic/BasicTitanRig",
+                    napeHeight = 0.846f,
+                    napeBack = 1f,
+                    healthMultiplier = 1f,
+                    heightMultiplier = 1f,
+                    spawnWeight = 3,
+                    motionPath = "Titans/Custom/Motion",
+                },
+                new TitanModelDef
+                {
+                    name = "HeavyTitan",
+                    modelPath = "Titans/Custom/Heavy/HeavyTitanRig",
+                    napeHeight = 0.885f,
+                    napeBack = 1.15f,
+                    healthMultiplier = 1.35f,
+                    spawnWeight = 1,
+                    motionPath = "Titans/Custom/Motion",
+                    style = new TitanStyle
+                    {
+                        heavy = true, height = 15f,
+                        runMin = 10.5f, runMax = 12f,
+                        walkSpeed = 1.4f, turnSpeed = 70f, acceleration = 6f,
+                        walkStride = 5.6f, runStride = 10.4f, runCap = 0.2f,
+                        hunch = 0f, idleSpeed = 0.35f, blendIn = 0.25f,
+                        lunge = false,
+                        upright = 14f,
+                        finisherDepth = 0.16f,
+                        windup = 1.3f, recover = 1.05f, cooldown = 1.1f,
+                        moveRadius = 1.3f,
+                        stepShake = 0.32f,
+                        pelvis = new TitanCapsule(new Vector3(0f, 0.05f, 0.85f), 2.1f, 0.95f),
+                        chest = new TitanCapsule(new Vector3(0f, 0.15f, 0.37f), 2.8f, 1.3f),
+                        shoulders = new TitanCapsule(new Vector3(0f, 0.25f, 0.52f), 2.6f, 1.2f),
+                        head = new TitanCapsule(new Vector3(0f, 0.42f, 0f), 1.6f, 0.68f),
+                        thighHeight = 2.2f, thighRadius = 0.5f, shinHeight = 2.45f, shinRadius = 0.33f,
+                    },
+                },
+            };
     }
 
     public static void Preload(TitanModelDef d)
@@ -155,7 +205,7 @@ public static class TitanModels
     // spawnWeight <= 0: model đặc biệt, không bao giờ được chọn ngẫu nhiên.
     public static TitanModelDef PickRandom()
     {
-        var pool = CustomTitans.SpawnPool(All);
+        var pool = spawnPool;
         int total = 0;
         foreach (var d in pool) if (d.spawnWeight > 0 && IsAvailable(d)) total += d.spawnWeight;
         if (total == 0) return null;

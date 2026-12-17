@@ -62,6 +62,7 @@ public class GameHud : MonoBehaviour
     [SerializeField] RectTransform napeTemplate = null;
     [SerializeField] RectTransform titanBarTemplate = null;
     [SerializeField] RectTransform missionTemplate = null;
+    Sprite gasDepotIcon;
 
     // HUD đang có trong scene (null nếu chưa có). Dùng cho các hệ thống chỉ cần đẩy dữ liệu lên HUD.
     public static GameHud Current { get; private set; }
@@ -89,6 +90,10 @@ public class GameHud : MonoBehaviour
     {
         public RectTransform rt;
         public Image[] images;
+        public Image markerIcon;
+        public Sprite defaultMarkerIcon;
+        public Vector2 defaultMarkerIconSize;
+        public GameObject labelPlate;
         public RectTransform fill;
         public Text text;
         public GameObject icon;
@@ -107,13 +112,20 @@ public class GameHud : MonoBehaviour
             if (used >= items.Count)
             {
                 var rt = Object.Instantiate(template, template.parent);
+                Transform iconTransform = rt.Find("Icon");
+                Transform plateTransform = rt.Find("Plate");
+                Image markerIcon = iconTransform != null ? iconTransform.GetComponent<Image>() : null;
                 var it = new Item
                 {
                     rt = rt,
                     images = rt.GetComponentsInChildren<Image>(true),
+                    markerIcon = markerIcon,
+                    defaultMarkerIcon = markerIcon != null ? markerIcon.sprite : null,
+                    defaultMarkerIconSize = markerIcon != null ? markerIcon.rectTransform.sizeDelta : Vector2.zero,
+                    labelPlate = plateTransform != null ? plateTransform.gameObject : null,
                     fill = rt.Find("Fill") as RectTransform,
                     text = rt.GetComponentInChildren<Text>(true),
-                    icon = rt.Find("Icon") != null ? rt.Find("Icon").gameObject : null
+                    icon = iconTransform != null ? iconTransform.gameObject : null
                 };
                 items.Add(it);
             }
@@ -154,6 +166,8 @@ public class GameHud : MonoBehaviour
     void Awake()
     {
         Current = this;
+        gasDepotIcon = Resources.Load<Sprite>("UI/Hud/HudIconGas");
+        if (gasDepotIcon == null) Debug.LogError("[GameHud] Missing UI/Hud/HudIconGas sprite.");
         if (titanBarRoot != null) titanBarRoot.SetActive(false);
         if (titanBarFillImage != null) titanFillSprite = titanBarFillImage.sprite;
         napes = new Pool { template = napeTemplate };
@@ -420,9 +434,23 @@ public class GameHud : MonoBehaviour
             {
                 var it = missionMarks.Next();
                 float dist = Vector3.Distance(cam.transform.position, mk.pos);
-                string txt = mk.label + "  " + Mathf.RoundToInt(dist) + " m";
+                string txt = mk.isSupplyDepot ? "" : mk.label + "  " + Mathf.RoundToInt(dist) + " m";
+                if (mk.isSupplyDepot && it.markerIcon != null)
+                {
+                    it.markerIcon.sprite = gasDepotIcon;
+                    it.markerIcon.preserveAspect = true;
+                    it.markerIcon.rectTransform.sizeDelta = new Vector2(40f, 40f);
+                    it.markerIcon.enabled = gasDepotIcon != null;
+                }
+                else if (it.markerIcon != null)
+                {
+                    it.markerIcon.sprite = it.defaultMarkerIcon;
+                    it.markerIcon.rectTransform.sizeDelta = it.defaultMarkerIconSize;
+                    it.markerIcon.enabled = it.defaultMarkerIcon != null;
+                }
                 Vector2 p; float z;
-                bool front = ToCanvas(mk.pos + Vector3.up * 8f, out p, out z);
+                float markerHeight = mk.isSupplyDepot ? 2f : 8f;
+                bool front = ToCanvas(mk.pos + Vector3.up * markerHeight, out p, out z);
                 if (front)
                 {
                     p.x = Mathf.Clamp(p.x, -960f + 190f, 960f - 190f);
@@ -435,7 +463,8 @@ public class GameHud : MonoBehaviour
                     p = new Vector2(right ? 960f - 190f : -960f + 190f, 0f);
                 }
                 it.rt.anchoredPosition = p;
-                it.icon.SetActive(front);
+                it.icon.SetActive(front || mk.isSupplyDepot);
+                if (it.labelPlate != null) it.labelPlate.SetActive(!mk.isSupplyDepot);
                 it.text.text = txt;
                 it.text.color = mk.color;
                 it.images[it.images.Length - 1].color = mk.color; // Icon là Image cuối cùng

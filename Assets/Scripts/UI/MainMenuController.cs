@@ -22,9 +22,11 @@ public class MainMenuController : MonoBehaviour
     [SerializeField] Button secondButton;
     [SerializeField] Button backButton;
     [System.Serializable]
-    struct Member
+    sealed class Member
     {
-        public string fullName, studentId, role;
+        public string fullName = "";
+        public string studentId = "";
+        public string role = "";
     }
 
     [Header("About")]

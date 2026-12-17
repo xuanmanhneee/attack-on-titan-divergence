@@ -27,7 +27,7 @@ public class MangaMenu : MonoBehaviour
         public RectTransform rt;               // vùng nhận chuột (cả hàng)
         public Action<Vector2> onClick;        // tham số = vị trí chuột; NaN nếu bấm bằng bàn phím
         public Action<bool> onFocus;           // đổi hình ảnh khi được chọn / bỏ chọn
-        public bool disabled;
+        public bool disabled = false;
     }
 
     RectTransform canvasRt;

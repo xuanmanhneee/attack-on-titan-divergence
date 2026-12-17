@@ -38945,7 +38945,7 @@ GameObject:
   m_Component:
   - component: {fileID: 552719329}
   m_Layer: 0
-  m_Name: Gas_Depot_Wall
+  m_Name: Gas_Depot_Start
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -38960,7 +38960,69 @@ Transform:
   m_GameObject: {fileID: 552719328}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: -258, y: 48, z: 40}
+  m_LocalPosition: {x: -155, y: -2, z: -11}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 688185996}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2098901001
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2098901002}
+  m_Layer: 0
+  m_Name: Gas_Depot_Centre
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2098901002
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2098901001}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -2, z: 120}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 688185996}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &2098901003
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2098901004}
+  m_Layer: 0
+  m_Name: Gas_Depot_Gate
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2098901004
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2098901003}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: -2, z: 270}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -45638,6 +45700,8 @@ Transform:
   - {fileID: 1541708187}
   - {fileID: 1993591876}
   - {fileID: 552719329}
+  - {fileID: 2098901002}
+  - {fileID: 2098901004}
   - {fileID: 563015491}
   - {fileID: 778862879}
   - {fileID: 1843731954}
@@ -67281,6 +67345,8 @@ MonoBehaviour:
   rockPrefab: {fileID: 178873758778006785, guid: 0d3784e80d2c3074bb909d9cdd536402, type: 3}
   depots:
   - {fileID: 552719329}
+  - {fileID: 2098901002}
+  - {fileID: 2098901004}
   intersections:
   - {fileID: 563015491}
   - {fileID: 778862879}
@@ -109126,7 +109192,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3757fd8dfe7b7b54a990586130e502ca, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::NapeFinisher
-  alwaysPlay: 0
+  alwaysPlay: 1
   lockTime: 0.35
   dashTime: 0.9
   slashTime: 0.8
@@ -150153,6 +150219,10 @@ PrefabInstance:
     - target: {fileID: 988652501596974268, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
       propertyPath: m_Name
       value: Player
+      objectReference: {fileID: 0}
+    - target: {fileID: 2789010135545811123, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
+      propertyPath: maxHealth
+      value: 200
       objectReference: {fileID: 0}
     - target: {fileID: 6331719079431500596, guid: b387f2c8130aab94faf73d03588fd59b, type: 3}
       propertyPath: musicLead

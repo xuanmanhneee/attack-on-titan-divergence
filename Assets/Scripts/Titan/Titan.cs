@@ -1157,8 +1157,8 @@ public class Titan : MonoBehaviour
     internal void SwordBodyHit(float bossDamage, Vector3 from)
     {
         if (IsMeshyBoss) { Damage(bossDamage, from); return; }
-        if (IsDead || health.Current <= 1f) return;
-        Damage(Mathf.Min(health.maxHealth * 0.05f, health.Current - 1f), from);
+        if (IsDead) return;
+        Damage(Mathf.Min(health.maxHealth * 0.05f, health.Current), from);
     }
 
     public void Damage(float amount, Vector3? from = null)
